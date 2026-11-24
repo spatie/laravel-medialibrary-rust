@@ -15,7 +15,7 @@ path = "src/main.rs"
 spatie-laravel-contracts = { path = "../contracts" }
 serde.workspace = true
 serde_json.workspace = true
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 clap = { version = "4", features = ["derive"] }
 tempfile = "3"
 object_store = { version = "=0.14.2", default-features = false, features = ["aws", "azure", "gcp"] }
