@@ -10,7 +10,7 @@ let media = library.add_media(&owner, &path_to_file)?
 assert!(!path_to_file.exists());
 ```
 
-Local sources are deleted only after commit. Use `preserving_original()` or `copy_media` to keep them:
+- Local sources are deleted only after commit. Use `preserving_original()` or `copy_media` to keep them:
 
 ```rust
 library.copy_media(&your_model, &path_to_file)?
@@ -18,7 +18,7 @@ library.copy_media(&your_model, &path_to_file)?
 assert!(path_to_file.exists());
 ```
 
-For a real named disk source:
+- Read from a named disk:
 
 ```rust
 laravel::storage::disk("public")?.put("incoming/photo.png", std::fs::read(&path_to_file)?).await?;
@@ -26,4 +26,6 @@ library.add_media_from_disk(&your_model, "public", "incoming/photo.png").await?
     .to_media_collection("images", None).await?;
 ```
 
-Remote HTTP input uses `add_media_from_url(owner, url).await?`. Multipart input uses the real `laravel::http::UploadedFile`, passed by reference to `add_media_from_upload`. Configure [collection validation](../working-with-media-collections/defining-media-collections.md) and an application SSRF policy for untrusted URLs. See the [adding files API](../api/adding-files.md) for all sources.
+- Use `add_media_from_url(owner, url).await?` for HTTP input. Enforce an application SSRF policy for untrusted URLs.
+- Pass `&laravel::http::UploadedFile` to `add_media_from_upload` for multipart input.
+- Configure [collection validation](../working-with-media-collections/defining-media-collections.md). See the [adding files API](../api/adding-files.md) for all sources.

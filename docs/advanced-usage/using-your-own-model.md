@@ -3,7 +3,7 @@ title: Using your own model
 weight: 4
 ---
 
-A custom native model can use its own table, column names, methods, defaults and creating hooks. Implement `MediaModel` to map the package's storage fields onto typed native columns:
+- Implement `MediaModel` to map storage fields onto a native model's typed columns. The model may use its own table, methods, defaults and creating hooks:
 
 ```rust
 use laravel::{db, model::{Column, model}};
@@ -40,7 +40,7 @@ library.use_media_model::<AssetMedia>()?;
 
 ## Serializable projections
 
-If you only need fields or methods around a media snapshot, embed `Media` in a serializable type instead. This is a data projection, not an ORM model override:
+- Embed `Media` in a serializable type when you need a data projection rather than another ORM model:
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,5 @@ media_item.credit = "Jane Doe".into();
 library.save_as(&mut media_item).await?;
 ```
 
-Load it with `library.find_as::<CreditedMedia>(id)`. Change its fields and call `library.save_as(&mut media)` to save it. Custom fields are preserved when conversions or maintenance update the media record.
-
-For model-specific collections and conversions, implement [`HasMedia`](../basic-usage/preparing-your-model.md) on the owner. Owner references accept integer or string/UUID keys.
+- Load the projection with `find_as`, change fields, then call `save_as`. Conversions and maintenance preserve custom fields.
+- Implement [`HasMedia`](../basic-usage/preparing-your-model.md) on the owner for model-specific definitions. Owner references accept integer or string/UUID keys.

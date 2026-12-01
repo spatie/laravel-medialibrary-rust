@@ -3,27 +3,23 @@ title: Getting started with responsive images
 weight: 1
 ---
 
-Websites are viewed on various devices with widely differing screen sizes and connection speeds. When serving images it's best not to use the same image for all devices. A large image might be fine on a desktop computer with a fast internet connection, but on a small mobile device with limited bandwidth, the download might take a long time.
-
-The media library has support for generating the necessary files and HTML markup for responsive images. In addition the media library also has support for progressive image loading.
-
-[Try a demo of the concept here.](demo.md)
+- Generate several image sizes so browsers can select an appropriate file for their layout and pixel density.
+- Include a tiny blurred placeholder for progressive loading, or disable placeholders while keeping responsive files.
+- Try the [demo](demo.md).
 
 ## Are you a visual learner?
 
-Watch [Responsive images](https://www.youtube.com/watch?v=-RPDEHV6Zlw).
+- Watch [Responsive images](https://www.youtube.com/watch?v=-RPDEHV6Zlw).
 
 ### Introducing the srcset attribute
 
-The most common way to display a picture is by using an `img` element with a `src` attribute.
+- A plain `src` uses the same file at every screen size:
 
 ```html
 <img src="my-image.jpg" alt="A mountain">
 ```
 
-Using this markup the browser will always display `my-image.jpg` regardless of screen size.
-
-As described in the [HTML specification](https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-srcset) you can also use a `srcset` attribute to indicate different versions of your image and their respective width.
+- Add [`srcset`](https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-srcset) to describe available files and their widths:
 
 ```html
 <img src="large.jpg" alt="A mountain"
@@ -32,7 +28,7 @@ As described in the [HTML specification](https://html.spec.whatwg.org/multipage/
 
 ### A pragmatic sizes approach
 
-The `srcset` attribute is commonly accompanied by the `sizes` attribute to tell the browser beforehand how a picture will be rendered for different breakpoints.
+- Set `sizes` to describe the image's layout width at each breakpoint:
 
 ```html
 <img src="large.jpg" alt="A mountain"
@@ -40,33 +36,20 @@ The `srcset` attribute is commonly accompanied by the `sizes` attribute to tell 
      sizes="(min-width: 1200px) 50vw, 100vw">
 ```
 
-When using `srcset` and `sizes`, the browser will automatically figure out which image is best to use.
-
-Say your browser is 1200 pixels wide, the `sizes` attribute demands an image half the size (50vw = 600px). You'll end up with the `small.jpg` version. But presume you have a retina screen with pixel density 2, the browser knows we'd need the `medium.jpg` to render the image crisply.
-
-The `sizes` attribute requires a lot of work though: you'd need to co-ordinate between your responsive CSS and the output HTML to set the right `sizes` for every image and every layout scenario.
-
-The media library starts with `sizes="100vw"`. Its browser module measures the rendered image and updates `sizes` to that width in viewport units. Making the browser wider can then load a larger version. Without JavaScript, the browser still loads the image.
+- The browser combines `srcset`, `sizes` and pixel density to choose a file. A 600-pixel layout width can use a 1200-pixel file on a 2× screen.
+- Media Library starts with `sizes="100vw"`. Its browser module measures the rendered image and updates `sizes` to that width in viewport units. Resizing can load a larger file. Without JavaScript, the browser still loads the image.
 
 <a id="progressive-image-loading"></a>
 
 ### Progressive image loading
 
-When visiting a [Medium](https://medium.com/) blog you might have noticed (on a slower connection) that before a full image is displayed, a blurred version of the image is shown. The blurred image is replaced by a high res one as soon as that big version has been downloaded. The blurred image is actually a very tiny image that's being sized up.
-
-The advantage of displaying a blurred version is that a visitor has a hint of what is going to be displayed very early on and that your page layout is ready right away.
-
-The media library comes with support for progressive image loading out of the box. The tiny blurred image will automatically be generated whenever you use responsive images. The placeholder is included as a data URI in the initial HTML, so it is available in the initial response right away without an extra network request.
-
-Serve `resources/responsive.css` and `resources/responsive.js` with your application. Load the stylesheet and the script with `type="module"`. The module hides the placeholder after a successful load and also handles images added to the page later.
-
-If you want to use responsive images but don't want the progressive image loading, you can set `library.config.tiny_placeholders` to `false`.
+- Responsive generation includes a tiny blurred placeholder by default. Its data URI appears in the initial HTML without another request.
+- Serve `resources/responsive.css` and load `resources/responsive.js` with `type="module"`. The module hides the placeholder after a successful image load and handles dynamically inserted images.
+- Set `library.config.tiny_placeholders = false` to disable placeholders.
 
 ### Generating the necessary images
 
-In the `srcset` attribute of `img` various image files can be specified. The media library can automatically generate those images for you.
-
-When adding an image to the media library simply use the `with_responsive_images` function.
+- Add `with_responsive_images()` when ingesting an image:
 
 ```rust
 library.add_media(&your_model, &path_to_file)?
@@ -74,25 +57,23 @@ library.add_media(&your_model, &path_to_file)?
     .to_media_collection("default", None).await?;
 ```
 
-Original variants are queued by default. Run the [native worker](../advanced-usage/maintenance.md#run-the-durable-worker), then retrieve the media again. Set `library.config.responsive_images_scheduling` to `Scheduling::Immediate` to execute after commit. Deferred scheduling is unsupported and returns an error. Conversion variants follow their conversion's scheduling.
-
-Behind the scenes, the media library will generate multiple size variations of your image. To learn which variations are generated and how to customize head over [here](using-your-own-width-calculator.md).
+- Original variants are queued by default. Run the [worker](../advanced-usage/maintenance.md#run-the-durable-worker), then reload the media.
+- Set `library.config.responsive_images_scheduling = Scheduling::Immediate` for after-commit execution. Deferred scheduling is rejected. Conversion variants follow their conversion's scheduling.
+- Choose target widths with a [width calculator](using-your-own-width-calculator.md).
 
 ### Displaying responsive images
 
-To display a responsive image simply render a `Media` object with `img` in your view.
+- Render the media with `img`:
 
 ```rust
 let html = library.img(&media, "", &[("class", "photo")]).await?;
 ```
 
-To build your own markup, use `library.srcset(media, "")` for the original's variants.
+- Use `library.srcset(&media, "").await?` for a custom template's original variants.
 
 ### Generating responsive images for conversions
 
-You can also generate responsive images for any [image conversions](../converting-images/defining-conversions.md) you define. Simply use `with_responsive_images` when defining a conversion.
-
-Here's an example where we define a conversion to make a greyscale version and generate responsive, greyscaled images.
+- Add `with_responsive_images()` to a [conversion](../converting-images/defining-conversions.md) for responsive derivatives:
 
 ```rust
 use spatie_medialibrary::Conversion;
@@ -101,4 +82,4 @@ let greyscale = Conversion::new("my-conversion")
     .greyscale().quality(80).with_responsive_images();
 ```
 
-Pass `"my-conversion"` to async `img` or `srcset` to display those variants. Responsive files use the package's JPEG defaults.
+- Pass `"my-conversion"` to async `img` or `srcset` to display those variants. Responsive files use JPEG defaults.

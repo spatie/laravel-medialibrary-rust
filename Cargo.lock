@@ -3830,7 +3830,7 @@ dependencies = [
 [[package]]
 name = "spatie-laravel-package-tools"
 version = "0.1.0"
-source = "git+https://github.com/spatie/laravel-package-tools-rust?rev=09feff2a23651bc4c98242213f5f99f5763817a8#09feff2a23651bc4c98242213f5f99f5763817a8"
+source = "git+https://github.com/spatie/laravel-package-tools-rust?rev=f6bd3392e3376617a7835b898d9b4daeae54bf55#f6bd3392e3376617a7835b898d9b4daeae54bf55"
 dependencies = [
  "laravel-rust",
 ]

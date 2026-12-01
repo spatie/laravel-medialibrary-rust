@@ -3,7 +3,7 @@ title: Using custom properties
 weight: 2
 ---
 
-When adding a file to the media library you can pass a JSON object with custom properties:
+- Pass a JSON object when adding a file to store custom properties:
 
 ```rust
 use serde_json::json;
@@ -12,7 +12,7 @@ let media_item = library.add_media(&your_model, &path_to_file)?
     .to_media_collection("default", None).await?;
 ```
 
-There are some methods to work with custom properties:
+- Read and change properties with these methods:
 
 ```rust
 use serde_json::json;
@@ -26,7 +26,7 @@ media_item.set_custom_property("name", json!("value"))?;
 media_item.forget_custom_property("name");
 ```
 
-It is also possible to filter a collection by a custom property using a callback to allow for more control:
+- Filter a collection with a predicate:
 
 ```rust
 let filtered_collection = library.get_media_filtered(&your_model, "images", |media| {
@@ -38,7 +38,7 @@ let filtered_collection = library.get_media_filtered(&your_model, "images", |med
 }).await?;
 ```
 
-If you are setting or removing custom properties outside the process of adding media then you will need to persist/save these changes:
+- Save changes made after ingestion:
 
 ```rust
 let mut media_item = library.find(id).await?;
@@ -47,13 +47,13 @@ media_item.forget_custom_property("name");
 library.save(&mut media_item).await?;
 ```
 
-You can also specify a default value when retrieving a custom property.
+- Choose a default when a property is absent:
 
 ```rust
 let is_public = media_item.get_custom_property("isPublic").cloned().unwrap_or(json!(false));
 ```
 
-If you're dealing with nested custom properties, you can use dot notation.
+- Use dot notation for nested properties:
 
 ```rust
 let media_item = library.add_media(&your_model, &path_to_file)?
@@ -68,11 +68,9 @@ assert_eq!(media_item.get_custom_property("nested.does-not-exist"), None);
 
 <a id="zip-file-folders"></a>
 
-## ZIP File Folders
+## ZIP file folders
 
-The ZIP export stores all media files in the root folder of the ZIP file.
-
-If you want to save media in subfolders, you can do this with the help of the special custom property `zip_filename_prefix`. Each media can be assigned to a subfolder.
+- ZIP entries use the archive root by default. Set `zip_filename_prefix` to place an item in a subfolder:
 
 ```rust
 let mut media_item = library.find(id).await?;

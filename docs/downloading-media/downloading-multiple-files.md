@@ -3,7 +3,7 @@ title: Downloading multiple files
 weight: 2
 ---
 
-`zip_response` returns a real native `Streamed` response. Sources spool from real disks before output; the archive itself is produced through bounded channels. Allow temporary disk capacity for all selected source files.
+- Return a native `Streamed` response with `zip_response`. Sources spool before output; the archive uses bounded channels. Allow temporary disk capacity for all selected files:
 
 ```rust
 let downloads = library.get_media(&your_model, "images").await?;
@@ -17,4 +17,5 @@ let archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
 assert_eq!(archive.len(), 2);
 ```
 
-`download_zip_with_options` accepts custom ZIP options. Entry names are unique, even for duplicate source names. The `zip_filename_prefix` [custom property](../advanced-usage/using-custom-properties.md#zip-file-folders) chooses a folder inside the archive. Unsafe prefixes fail rather than being sanitized.
+- Use `download_zip_with_options` for custom ZIP options. Entry names remain unique even for duplicate source names.
+- Set the `zip_filename_prefix` [custom property](../advanced-usage/using-custom-properties.md#zip-file-folders) to choose a folder. Unsafe prefixes return an error.

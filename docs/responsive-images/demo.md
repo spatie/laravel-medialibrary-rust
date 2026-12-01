@@ -3,7 +3,8 @@ title: Responsive images demo
 weight: 5
 ---
 
-Run `cargo run --locked --example responsive -- /path/to/preview` and serve the generated directory with a static-file server. Open `index.html` for progressive loading, or `no-js.html` to see image delivery without JavaScript.
+- Run `cargo run --locked --example responsive -- /path/to/preview` and serve the generated directory with a static-file server.
+- Open `index.html` for progressive loading, or `no-js.html` for delivery without JavaScript.
 
 ### Try this:
 

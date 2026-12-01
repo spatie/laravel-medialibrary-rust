@@ -217,6 +217,8 @@ pub enum Scheduling {
     Deferred,
 }
 
+/// An ordered image transformation. Setters consume and return the definition.
+#[must_use]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Conversion {
     pub name: String,

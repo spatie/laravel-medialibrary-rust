@@ -3,10 +3,8 @@ title: Troubleshooting
 weight: 8
 ---
 
-Queued conversions and file cleanup remain pending until the real worker runs. Use `queue:work --queue=media` in the same application configuration. Install native queue migrations first. Native format/filter errors usually mean a required binary or codec is missing; install ImageMagick 7, Poppler and FFmpeg as needed.
-
-An unsupported source type is stored without derived images. Register an appropriate `ImageGenerator` through `GeneratingProcessor` before adding it.
-
-`disk does not support public URLs` is expected for private disks. Supply a URL/signing adapter rather than making the disk public as a workaround.
-
-An error after the original is committed can leave the media record present. Look up the record and retry its conversion by ID. Do not blindly repeat ingestion. See [transactions and retries](storage-and-delivery.md#transactions-and-retries).
+- Queued conversions and cleanup wait for `queue:work --queue=media`. Run it with the same application configuration and install queue migrations first.
+- For native format/filter errors, check installed binaries and codecs. Install ImageMagick 7, Poppler and FFmpeg as needed.
+- Unsupported source types are stored without derivatives. Register an appropriate `ImageGenerator` through `GeneratingProcessor` before adding them.
+- Private disks may reject public URLs. Supply an authorized URL/signing adapter rather than making the disk public.
+- An after-commit error can leave durable media. Look it up and retry the conversion by ID instead of repeating ingestion. See [transactions and retries](storage-and-delivery.md#transactions-and-retries).

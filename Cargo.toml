@@ -26,7 +26,7 @@ required-features = ["runtime"]
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
-spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "09feff2a23651bc4c98242213f5f99f5763817a8", features = ["database"] }
+spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "f6bd3392e3376617a7835b898d9b4daeae54bf55", features = ["database"] }
 tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread"] }
 tokio-util = { version = "0.7", features = ["io"] }
 futures-util = "0.3"

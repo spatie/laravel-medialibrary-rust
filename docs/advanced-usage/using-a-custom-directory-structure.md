@@ -3,7 +3,7 @@ title: Using a custom directory structure
 weight: 5
 ---
 
-By default, files will be stored inside a directory that uses the `id` of its `Media` object as a name. Converted images will be stored inside a directory named `conversions`. Responsive images go in `responsive-images`:
+- Default paths start with the media ID. Originals and derivative attempts have unique keys:
 
 ```text
 1/{uuid}/photo.jpg
@@ -12,9 +12,8 @@ By default, files will be stored inside a directory that uses the `id` of its `M
 2/{uuid}/photo.jpg
 ```
 
-Putting files inside their own folders guarantees that files with the same name can be added without any problems.
-
-To override this default folder structure, implement the `PathGenerator` trait:
+- Separate keys allow duplicate filenames without overwriting existing files.
+- Implement `PathGenerator` to change the directory structure:
 
 ```rust
 use spatie_medialibrary::{Media, PathGenerator};
@@ -28,18 +27,18 @@ impl PathGenerator for UuidPaths {
 }
 ```
 
-Register it with `library.path_generator(UuidPaths)`. Override `conversions_directory` and `responsive_directory` if they shouldn't be subdirectories of the original directory. Return relative paths unique to each media item.
+- Register it with `library.path_generator(UuidPaths)`. Override `conversions_directory` and `responsive_directory` to change derivative directories. Return relative paths unique to each media item.
 
-### Model-specific Custom Path Generators
+### Model-specific paths
 
-You can use `media.owner.kind` inside your generator to choose a directory structure for each model kind. This allows you to customize the directory structure on a per-model basis.
+- Use `media.owner.kind` in the generator to choose paths by model kind.
 
-### Defining a Custom Path Generator Inside a Model or Service Provider
+### Registering a generator
 
-Construct and register the generator when setting up the library. Pass any application dependencies through the generator's fields. To add a shared prefix without a custom generator, use `DefaultPathGenerator { prefix: "media".into() }`.
-
-Changing the generator doesn't move existing files. Their saved paths continue to be used.
+- Construct and register the generator when setting up the library. Pass application dependencies through its fields.
+- Use `DefaultPathGenerator { prefix: "media".into() }` for a shared prefix without a custom generator.
+- Changing the generator does not move existing files. Their saved paths remain in use.
 
 ## Are you a visual learner?
 
-Watch [Custom paths](https://www.youtube.com/watch?v=hCXtDyGcPSo).
+- Watch [Custom paths](https://www.youtube.com/watch?v=hCXtDyGcPSo).

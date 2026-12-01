@@ -199,16 +199,12 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
                 }
                 resolved.push((row, media));
             }
-            let retained: Vec<_> = existing
-                .iter()
-                .filter(|media| !sync && !seen.contains(&media.uuid))
-                .cloned()
-                .collect();
             rules.validate_group(
-                resolved
-                    .iter()
-                    .map(|(_, media)| media)
-                    .chain(retained.iter()),
+                resolved.iter().map(|(_, media)| media).chain(
+                    existing
+                        .iter()
+                        .filter(|media| !sync && !seen.contains(&media.uuid)),
+                ),
             )?;
             let mut attached = Vec::new();
             for (item, (row, mut media)) in items.iter().zip(resolved) {

@@ -42,6 +42,44 @@ fn application() -> Application {
         .create()
 }
 
+#[test]
+fn framework_failures_expose_their_source() {
+    let error = Error::from(laravel::Error::msg("disk unavailable"));
+    assert_eq!(
+        std::error::Error::source(&error).unwrap().to_string(),
+        "disk unavailable"
+    );
+}
+
+#[laravel::test(app = crate::application)]
+async fn deleting_missing_media_returns_its_not_found_error(
+    _app: Application,
+) -> laravel::Result<()> {
+    let error = MediaLibrary::new().delete_media(91).await.unwrap_err();
+    assert!(matches!(error, Error::NotFound(91)), "{error:?}");
+    Ok(())
+}
+
+#[laravel::test(app = crate::application)]
+async fn saving_a_changed_owner_returns_invalid_input_without_modifying_media(
+    _app: Application,
+) -> laravel::Result<()> {
+    let _files = storage::fake("public")?;
+    let library = MediaLibrary::new();
+    let owner = ModelRef::new("article", 7);
+    let mut media = library
+        .add_media_from_string(&owner, "original")
+        .to_media_collection("documents", None)
+        .await?;
+    media.owner = ModelRef::new("article", 8);
+
+    let error = library.save(&mut media).await.unwrap_err();
+
+    assert!(matches!(error, Error::Invalid(_)), "{error:?}");
+    assert_eq!(library.find(media.id).await?.owner, owner);
+    Ok(())
+}
+
 // PHP: InteractsWithMedia fallback accessors; conversion-specific fallback, then default,
 // and original while the requested conversion hasn't been generated.
 #[laravel::test(app = crate::application)]

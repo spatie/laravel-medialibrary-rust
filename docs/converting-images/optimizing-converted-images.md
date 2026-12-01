@@ -3,9 +3,8 @@ title: Optimizing converted images
 weight: 3
 ---
 
-The media library will shave off some kilobytes of the converted images by running them through a chain of various image optimization tools.
-
-The optimization will only be applied on converted images, the package will not modify your original files. If you want to avoid optimization of a conversion just tack `non_optimized` to the conversion.
+- Conversions run through installed image optimizers; original files are not modified.
+- Use `non_optimized()` to skip optimization:
 
 ```rust
 use spatie_medialibrary::Conversion;
@@ -16,19 +15,19 @@ let thumb = Conversion::new("thumb")
 assert!(!thumb.optimize);
 ```
 
-The package will use these optimizers if they are present on your system: JpegOptim, Pngquant, Optipng, SVGO, Gifsicle, Cwebp and Avifenc. Head over to [the installation page](../installation-setup.md#setting-up-optimization-tools) to learn how to install these.
+- Supported tools are JpegOptim, Pngquant, Optipng, SVGO, Gifsicle, Cwebp and Avifenc. See [installation](../installation-setup.md#setting-up-optimization-tools).
 
 ## Are you a visual learner?
 
-Watch the [video course](https://spatie.be/courses/discovering-laravel-media-library) for an introduction to image optimization.
+- Watch the [video course](https://spatie.be/courses/discovering-laravel-media-library) for an introduction to image optimization.
 
 ## Which tools will do what?
 
-The package will automatically decide which tools to use on a particular image.
+- The optimizer selects tools by image format.
 
 ### JPGs
 
-JPGs will be made smaller by running them through [JpegOptim](http://freecode.com/projects/jpegoptim). These options are used:
+- JPEGs use [JpegOptim](http://freecode.com/projects/jpegoptim) with these options:
 
 - `-m85`: limits quality to 85%.
 - `--strip-all`: this strips out all text information such as comments and EXIF data.
@@ -36,21 +35,20 @@ JPGs will be made smaller by running them through [JpegOptim](http://freecode.co
 
 ### PNGs
 
-PNGs will be made smaller by running them through two tools. The first one is [Pngquant 2](https://pngquant.org/), a lossy PNG compressor. We set no extra options, their defaults are used. After that we run the image through a second one: [Optipng](http://optipng.sourceforge.net/). These options are used:
+- PNGs use [Pngquant 2](https://pngquant.org/) with its default options, then [Optipng](http://optipng.sourceforge.net/) with these options:
 
 - `-i0`: this will result in a non-interlaced, progressive scanned image.
 - `-o2`: this sets the optimization level to two (multiple IDAT compression trials).
 
 ### SVGs
 
-SVGs will be minified by [SVGO](https://github.com/svg/svgo). SVGO's installed default configuration is used.
-
-Please be aware that SVGO can break your SVG. You'll find more info on that in this [excellent blogpost](https://www.sarasoueidan.com/blog/svgo-tools/) by [Sara Soueidan](https://twitter.com/SaraSoueidan).
+- SVGs use [SVGO](https://github.com/svg/svgo) with its installed default configuration.
+- Inspect optimized SVGs for changes. See [Sara Soueidan's article on SVGO](https://www.sarasoueidan.com/blog/svgo-tools/).
 
 ### GIFs
 
-GIFs will be optimized by [Gifsicle](http://www.lcdf.org/gifsicle/). These options will be used:
+- GIFs use [Gifsicle](http://www.lcdf.org/gifsicle/) with this option:
 
 - `-O3`: this sets the optimization level to Gifsicle's maximum, which produces the slowest but best results.
 
-WebP and AVIF files use Cwebp and Avifenc respectively.
+- WebP and AVIF files use Cwebp and Avifenc respectively.

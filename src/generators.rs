@@ -8,6 +8,7 @@ pub trait ImageGenerator: Send + Sync {
 }
 
 /// Tries explicitly registered generators before the built-in raster processor.
+#[must_use]
 #[derive(Default)]
 pub struct GeneratingProcessor {
     generators: Vec<Arc<dyn ImageGenerator>>,

@@ -3,7 +3,7 @@ title: Preparing your model
 weight: 1
 ---
 
-`HasMedia` extends the real `laravel::model::Model`. Declare an ORM model and create its table through an application migration:
+- Implement `HasMedia` on a native `laravel::model::Model` and create its table through an application migration:
 
 ```rust
 use laravel::model::model;
@@ -22,7 +22,7 @@ impl HasMedia for Photo {
 }
 ```
 
-Load a persisted model with its native query builder. `media_owner()` derives its primary key and morph name from native model metadata. Integer and string keys stay distinct.
+- Load a persisted model with its query builder. `media_owner()` derives the primary key and morph name from model metadata. Integer and string keys stay distinct:
 
 ```rust
 let article = Article::query().find(article.id).await?.unwrap();
@@ -33,10 +33,11 @@ let media = library.add_media_from_bytes(&owner, "photo.png", std::fs::read(&pat
 assert!(media.has_generated_conversion("thumb"));
 ```
 
-Register current model instances in each ingestion and regeneration process when using model-specific definitions. Definitions can inspect the media's metadata. Queue payloads carry the resolved conversion, so workers do not reconstruct the owner model.
+- Register current model instances in each ingestion and regeneration process for model-specific definitions. Definitions can inspect media metadata.
+- Queue payloads carry the resolved conversion; workers do not reconstruct the owner model.
 
 ## Owner deletion
 
-The real framework has pre-delete `Hooks`, not a global post-delete observer. Add `#[model(hooks)]` and implement `Hooks::deleting` to call `laravel::resolve::<MediaLibrary>().await?.delete_owner(&self.media_owner()?, false).await?`. Wrap the owner deletion in `db::transaction(async |_| { ... }).await` so owner and media rows roll back together. Bulk query deletion bypasses hooks.
-
-No soft deletes are provided by framework 0.1.0. If your app implements its own archival behavior, do not call `delete_owner` when archiving. Passing `true` preserves media for an intentional hard deletion.
+- Add `#[model(hooks)]` and implement `Hooks::deleting` to call `laravel::resolve::<MediaLibrary>().await?.delete_owner(&self.media_owner()?, false).await?`.
+- Wrap owner deletion in `db::transaction(async |_| { ... }).await` so owner and media rows roll back together. Bulk query deletion bypasses hooks.
+- Framework 0.1.0 has no native soft deletes. If your app implements archival behavior, do not call `delete_owner` when archiving. Passing `true` preserves media for an intentional hard deletion.

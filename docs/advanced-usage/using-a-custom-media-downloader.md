@@ -3,15 +3,13 @@ title: Using a custom media downloader
 weight: 6
 ---
 
-By default, when using the `add_media_from_url` method, the package internally uses an HTTP client to download the media. In some cases though, the media can be behind a firewall or you need to attach specific headers to get access.
-
-To do that, you can specify your own media downloader by creating a type that implements the `Downloader` trait. Register it with `library.downloader(...)`.
-
-Implement `download(url, maximum)` to return a filename and bytes. For large files, also implement `stream(url, maximum)` to return a filename and an owned `Read + Send` reader.
+- `add_media_from_url` uses the built-in HTTP downloader by default.
+- Implement `Downloader` and register it with `library.downloader(...)` for authentication, custom headers or network policy.
+- Implement `download(url, maximum)` to return a filename and bytes. For large files, also implement `stream(url, maximum)` to return a filename and an owned `Read + Send` reader.
 
 ## Using an HTTP client
 
-Store your configured HTTP client in the downloader and use it to fetch the URL. This then makes it easier in tests to mock the download of files:
+- Store a configured client in the downloader, or return a deterministic fixture in tests:
 
 ```rust
 use spatie_medialibrary::{Downloader, Result};
@@ -25,4 +23,4 @@ impl Downloader for FixtureDownloader {
 }
 ```
 
-The library still checks the resulting file against its size and collection rules. See [URL security](../storage-and-delivery.md#paths-urls-and-html) before accepting user-supplied URLs.
+- The library checks the resulting file against size and collection rules. Read [URL security](../storage-and-delivery.md#paths-urls-and-html) before accepting user-supplied URLs.

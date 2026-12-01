@@ -5,4 +5,4 @@ githubUrl: https://github.com/spatie/laravel-medialibrary-rust
 branch: main
 ---
 
-Read the [introduction](introduction.md), then [install](installation-setup.md).
+- Read the [introduction](introduction.md), then [install](installation-setup.md).

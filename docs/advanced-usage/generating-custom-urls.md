@@ -3,11 +3,8 @@ title: Generating custom URLs
 weight: 9
 ---
 
-When `get_url` is called, the task of generating that URL is passed to the selected disk, or to your registered `UrlGenerator`.
-
-The package can generate URLs for a media library that is stored inside the public path. It can also generate URLs for S3.
-
-If you are storing your media files in a private directory or are using a different filesystem, you can write your own `UrlGenerator`. Your generator must implement the `UrlGenerator` trait.
+- `get_url` delegates to the configured disk or a registered `UrlGenerator`.
+- Implement `UrlGenerator` for application routes, private delivery or another URL policy:
 
 ```rust
 use spatie_medialibrary::{Result, UrlGenerator};
@@ -28,4 +25,4 @@ impl UrlGenerator for Routes {
 assert_eq!(Routes.url("public", "1/a b.png", None)?, "https://example.com/media/1/a%20b.png");
 ```
 
-Register it with `library.url_generator(Routes)`. Implement `temporary_url` too if you need expiring links.
+- Register it with `library.url_generator(Routes)`. Implement `temporary_url` for expiring links.

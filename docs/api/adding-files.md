@@ -3,7 +3,7 @@ title: Adding files
 weight: 1
 ---
 
-Start an adder with an owner and input, configure it, then finish asynchronously:
+- Start an adder with an owner and input, configure it, then finish asynchronously:
 
 ```rust
 let media = library.add_media(&your_model, &path_to_file)?
@@ -15,19 +15,16 @@ let media = library.add_media(&your_model, &path_to_file)?
 
 ## Sources
 
-| Method | Input and result |
-|---|---|
-| `add_media(owner, path)?` | Local file, source removed after commit |
-| `copy_media(owner, path)?` | Local file, source preserved |
-| `add_media_from_bytes(owner, name, bytes)` | Owned in-memory bytes |
-| `add_media_from_string(owner, text)` | UTF-8 bytes, default name `text.txt` |
-| `add_media_from_stream(owner, name, reader)?` | `Read`, bounded temporary spool |
-| `add_media_from_base64(owner, name, encoded)?` | Strict base64 or base64 data URI |
-| `add_media_from_url(owner, url).await?` | HTTP(S), capped download; app owns SSRF rules |
-| `add_media_from_disk(owner, disk, key).await?` | Real disk; source removed after commit |
-| `add_media_from_upload(owner, &upload)?` | Real framework `UploadedFile`, source preserved |
-
-Multipart parsing belongs to the framework. Iterate real uploaded-file values for multiple uploads; no stand-in HTTP parser remains.
+- `add_media(owner, path)?` reads a local file and removes the source after commit.
+- `copy_media(owner, path)?` preserves the local source.
+- `add_media_from_bytes(owner, name, bytes)` takes owned in-memory bytes.
+- `add_media_from_string(owner, text)` takes UTF-8 text and defaults to `text.txt`.
+- `add_media_from_stream(owner, name, reader)?` spools a bounded `Read` input.
+- `add_media_from_base64(owner, name, encoded)?` accepts strict base64 or a base64 data URI.
+- `add_media_from_url(owner, url).await?` caps HTTP(S) input; the app must enforce SSRF rules.
+- `add_media_from_disk(owner, disk, key).await?` reads a named disk and removes the source after commit.
+- `add_media_from_upload(owner, &upload)?` reads a native `UploadedFile` and preserves its source.
+- Multipart parsing belongs to the framework. Iterate its uploaded-file values for multiple uploads:
 
 ```rust
 let media = library.add_media_from_stream(&your_model, "readme.txt", std::io::Cursor::new("hello"))?
@@ -38,6 +35,6 @@ assert_eq!(library.download(&media, "").await?.bytes, b"hello");
 
 ## Options
 
-`using_name`, `using_file_name`, `preserving_original`, `with_custom_properties`, `with_manipulations`, `storing_conversions_on_disk`, `with_responsive_images` and `set_order` configure the adder. Arbitrary object write headers are not supported by the real disk API and are no longer accepted.
-
-`to_media_collection(collection, disk).await?` validates and persists the file. An explicit disk overrides the collection/default disk. A native cloud disk must already be configured in the application; the package does not ship cloud adapters.
+- Chain `using_name`, `using_file_name`, `preserving_original`, `with_custom_properties`, `with_manipulations`, `storing_conversions_on_disk`, `with_responsive_images` and `set_order` on the adder. Setters consume and return it; unused adders produce a compiler warning.
+- Call `to_media_collection(collection, disk).await?` to validate and persist. An explicit disk overrides collection and global settings.
+- Configure cloud disks in the application. The native disk API does not accept arbitrary per-object write headers.

@@ -3,6 +3,6 @@ title: Customising database connections
 weight: 13
 ---
 
-`MediaRecord` uses the real ORM's default connection in the current application context. Configure `config.database.default` and `config.database.add_connection` before creating the application. Run the package migration on that connection.
-
-Keep owners and media on the same native connection when their changes should share a transaction. This package does not accept a stand-in `Database` or dynamically select tenants from owner metadata. Multi-tenant apps must establish their native connection context before using the library, and separately verify cross-database behavior. Integration tests cover SQLite only.
+- Configure `config.database.default` and `config.database.add_connection` before creating the application. `MediaRecord` uses that default connection; run package migrations there.
+- Keep owner and media changes on the same connection when they must share a transaction.
+- Establish the application's tenant connection context before using the library. The package does not choose tenants from owner metadata. Qualify cross-database behavior separately; integration tests cover SQLite only.

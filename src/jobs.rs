@@ -28,18 +28,20 @@ impl MediaLibrary {
     pub fn conversion_job<J: laravel::queue::Job>(
         &mut self,
         make: impl Fn(i64, Conversion) -> J + Send + Sync + 'static,
-    ) {
+    ) -> &mut Self {
         self.conversion_job = Some(Arc::new(move |id, conversion, queued, config| {
             Box::pin(run_job(make(id, conversion), queued, config))
         }));
+        self
     }
     pub fn responsive_job<J: laravel::queue::Job>(
         &mut self,
         make: impl Fn(i64) -> J + Send + Sync + 'static,
-    ) {
+    ) -> &mut Self {
         self.responsive_job = Some(Arc::new(move |id, queued, config| {
             Box::pin(run_job(make(id), queued, config))
         }));
+        self
     }
     pub(crate) async fn dispatch_conversion(&self, id: i64, conversion: Conversion) -> Result<()> {
         if let Some(make) = &self.conversion_job {

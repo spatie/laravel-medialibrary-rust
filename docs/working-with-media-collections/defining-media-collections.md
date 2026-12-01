@@ -3,7 +3,7 @@ title: Defining media collections
 weight: 2
 ---
 
-Return definitions from `HasMedia::media_collections` and register the real model, or register directly against its native morph name:
+- Return definitions from `HasMedia::media_collections` and register the model, or register directly against its morph name:
 
 ```rust
 let photos = Collection::new("photos")
@@ -17,7 +17,7 @@ let media = library.add_media(&your_model, &path_to_file)?
 assert_eq!(media.conversions_disk, "conversions");
 ```
 
-`accepts_file` adds a `FileInfo` predicate. MIME is detected from bytes, not trusted upload headers. Rejection leaves the source intact.
+- Use `accepts_file` for a `FileInfo` predicate. MIME is detected from bytes, not upload headers. Rejection leaves the source intact.
 
 ```rust
 library.register_collection(&your_model.kind, Collection::new("avatar").single_file());
@@ -26,7 +26,8 @@ library.add_media_from_string(&your_model, "second").to_media_collection("avatar
 assert_eq!(library.get_media(&your_model, "avatar").await?.len(), 1);
 ```
 
-Use `only_keep_latest(NonZeroUsize)` for larger retention limits. Superseded rows disappear transactionally and file cleanup runs through the native worker. A competing SQLite writer may fail and require retry; this API does not silently retry application transactions.
+- Use `only_keep_latest(NonZeroUsize)` for larger retention limits. Superseded rows disappear transactionally; file cleanup runs through the worker.
+- Retry failed concurrent writes explicitly. The package does not retry application transactions:
 
 ```rust
 let avatars = Collection::new("empty-avatars")
@@ -36,4 +37,6 @@ library.register_collection(&your_model.kind, avatars);
 assert_eq!(library.get_first_media_url(&your_model, "empty-avatars", "").await?, "/images/anonymous.png");
 ```
 
-Fallbacks are per conversion (`""` means original). Without a fallback these convenience methods return an empty string, not a fabricated file. `registered_collections(owner)` lists definitions. `with_responsive_images()` queues original responsive variants.
+- Fallbacks are per conversion; `""` means original. Without a fallback, these methods return an empty string.
+- Use `registered_collections(owner)` to list definitions.
+- Use `with_responsive_images()` to queue original responsive variants.

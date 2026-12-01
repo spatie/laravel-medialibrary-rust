@@ -63,6 +63,7 @@ pub trait HasMedia: laravel::model::Model {
 
 type ModelConversions = Arc<dyn Fn(&Media) -> Vec<Conversion> + Send + Sync>;
 
+/// Application-scoped media services. Configuration methods mutate this instance and chain.
 #[derive(Clone)]
 pub struct MediaLibrary {
     pub config: Config,
@@ -114,53 +115,74 @@ impl MediaLibrary {
         }
     }
     /// Bind before resolving jobs; register the configured library in application services too.
-    pub fn use_media_model<M: MediaModel>(&mut self) -> Result<()> {
+    pub fn use_media_model<M: MediaModel>(&mut self) -> Result<&mut Self> {
         if M::META.connection.is_some() {
             return Err(Error::Invalid(
                 "media models must use the default transaction connection".into(),
             ));
         }
         self.repository = Arc::new(ModelRepository::<M>(std::marker::PhantomData));
-        Ok(())
+        Ok(self)
     }
-    pub fn path_generator(&mut self, generator: impl PathGenerator + 'static) {
+    pub fn path_generator(&mut self, generator: impl PathGenerator + 'static) -> &mut Self {
         self.path_generator = Arc::new(generator);
+        self
     }
-    pub fn file_namer(&mut self, namer: impl FileNamer + 'static) {
+    pub fn file_namer(&mut self, namer: impl FileNamer + 'static) -> &mut Self {
         self.file_namer = Arc::new(namer);
+        self
     }
-    pub fn file_remover(&mut self, remover: impl FileRemover + 'static) {
+    pub fn file_remover(&mut self, remover: impl FileRemover + 'static) -> &mut Self {
         self.file_remover = Arc::new(remover);
+        self
     }
     pub(crate) async fn remove_files(&self, media: &Media) -> Result<()> {
         self.file_remover.remove(media).await
     }
-    pub fn url_generator(&mut self, generator: impl UrlGenerator + 'static) {
+    pub fn url_generator(&mut self, generator: impl UrlGenerator + 'static) -> &mut Self {
         self.url_generator = Some(Arc::new(generator));
+        self
     }
-    pub fn image_processor(&mut self, processor: impl ImageProcessor + 'static) {
+    pub fn image_processor(&mut self, processor: impl ImageProcessor + 'static) -> &mut Self {
         self.processor = Arc::new(processor);
+        self
     }
-    pub fn downloader(&mut self, downloader: impl Downloader + 'static) {
+    pub fn downloader(&mut self, downloader: impl Downloader + 'static) -> &mut Self {
         self.downloader = Arc::new(downloader);
+        self
     }
-    pub fn width_calculator(&mut self, calculator: impl WidthCalculator + 'static) {
+    pub fn width_calculator(&mut self, calculator: impl WidthCalculator + 'static) -> &mut Self {
         self.width_calculator = Arc::new(calculator);
+        self
     }
-    pub fn placeholder_generator(&mut self, generator: impl TinyPlaceholderGenerator + 'static) {
+    pub fn placeholder_generator(
+        &mut self,
+        generator: impl TinyPlaceholderGenerator + 'static,
+    ) -> &mut Self {
         self.placeholder = Arc::new(generator);
+        self
     }
-    pub fn register_collection(&mut self, kind: impl Into<String>, collection: Collection) {
+    pub fn register_collection(
+        &mut self,
+        kind: impl Into<String>,
+        collection: Collection,
+    ) -> &mut Self {
         self.collections
             .insert((kind.into(), collection.name.clone()), collection);
+        self
     }
-    pub fn register_conversion(&mut self, kind: impl Into<String>, conversion: Conversion) {
+    pub fn register_conversion(
+        &mut self,
+        kind: impl Into<String>,
+        conversion: Conversion,
+    ) -> &mut Self {
         self.conversions
             .entry(kind.into())
             .or_default()
             .push(conversion);
+        self
     }
-    pub fn register_model<M: HasMedia>(&mut self, model: &M) -> Result<()> {
+    pub fn register_model<M: HasMedia>(&mut self, model: &M) -> Result<&mut Self> {
         let owner = model.media_owner()?;
         for collection in model.media_collections() {
             self.register_collection(&owner.kind, collection);
@@ -170,7 +192,7 @@ impl MediaLibrary {
             (owner.kind, owner.id),
             Arc::new(move |media| model.media_conversions(Some(media))),
         );
-        Ok(())
+        Ok(self)
     }
     pub fn registered_collections(&self, owner: &ModelRef) -> Vec<&Collection> {
         self.collections
@@ -196,6 +218,8 @@ impl MediaLibrary {
     }
 }
 
+/// A pending file association. Nothing is stored until `to_media_collection` is awaited.
+#[must_use]
 pub struct FileAdder<'a> {
     library: &'a MediaLibrary,
     owner: ModelRef,

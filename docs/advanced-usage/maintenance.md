@@ -3,7 +3,8 @@ title: Maintenance and workers
 weight: 20
 ---
 
-`service_provider()` registers native framework console commands. Run them in your application's binary with its real database/disks and configured `MediaLibrary`. The optional `runtime` feature builds a minimal framework application, not the old JSON-configured stand-in.
+- Run the commands registered by `service_provider()` in the application's binary, with its database, disks and configured `MediaLibrary`.
+- The optional `runtime` feature builds a minimal native application executable.
 
 ## Clear and regenerate
 
@@ -12,7 +13,8 @@ your-app media-library:clear Article photos --ids=2,5 --force
 your-app media-library:regenerate Article photos --only=thumb --only-missing --queue-all --force
 ```
 
-Optional model kind and collection positionals, `--ids`, `--starting-from-id` and `--exclude-starting-id` select records. Iteration uses keyset pages. Regeneration executes inline unless `--queue-all` is present. Register current definitions in the library the command resolves. Model-specific registrations are per persisted owner instance, not inferred from a morph string.
+- Select records with optional model-kind and collection positionals, `--ids`, `--starting-from-id` and `--exclude-starting-id`. Iteration uses keyset pages.
+- Regeneration runs inline unless `--queue-all` is present. Register current definitions in the command's library; model-specific registrations need persisted owner instances:
 
 ```rust
 let regenerated = library.regenerate(id, &["thumb"], true).await?;
@@ -30,7 +32,8 @@ assert!(regenerated.has_generated_conversion("thumb"));
 your-app media-library:clean --deprecated-conversions --dry-run --force
 ```
 
-This compares persisted conversion names with the library's currently registered definitions. It removes obsolete conversion metadata, responsive variants and placeholders, then deletes their exact files after commit. Original files and original responsive variants remain. Review the dry-run output before removing `--dry-run`. Register all current definitions first; an unregistered definition is treated as deprecated.
+- Register all current definitions first; an unregistered conversion is treated as deprecated.
+- Review the dry-run output before removing `--dry-run`. Cleanup removes obsolete conversion metadata, responsive variants and placeholders, then deletes exact files after commit. Originals and original responsive variants remain.
 
 ## Clean safely
 
@@ -38,9 +41,10 @@ This compares persisted conversion names with the library's currently registered
 your-app media-library:clean public --exclusive-prefix=media --dry-run --force
 ```
 
-For a file sweep, the disk and explicit prefix are required instead of `--deprecated-conversions`. Stop all writers and workers before scanning. All persisted references on that disk protect files, irrespective of model/collection. Review dry-run output before removing `--dry-run`. Only sweep a prefix owned exclusively by this package. Interrupted or contended writes can leave unreferenced files even though successful replacements clean up immediately after commit.
-
-Production maintenance requires `--force`. Commands fail on errors; there is no interactive confirmation.
+- For a file sweep, supply the disk and exclusive prefix instead of `--deprecated-conversions`. Stop all writers and workers before scanning.
+- All saved references on the disk protect files, regardless of model or collection. Review dry-run output before removing `--dry-run`.
+- Sweep only a package-owned prefix. Interrupted or contended writes can leave unreferenced files even though successful replacements clean up after commit.
+- Production maintenance requires `--force`. Commands fail on errors; there is no interactive confirmation.
 
 <a id="run-the-durable-worker"></a>
 
@@ -51,13 +55,12 @@ your-app queue:work --queue=media
 your-app queue:work --queue=media --stop-when-empty
 ```
 
-Framework serialization, reservations, retries and failed-job handling own job execution. Conversion jobs have three attempts and a five-second backoff; cleanup jobs have five attempts. Configure supervision in the application. There is no package-specific `media-library:work`, external queue contract, JSON runtime config or deferred work drain.
-
-See [transaction and retry limits](../storage-and-delivery.md#transactions-and-retries), especially the commit-to-dispatch crash window.
+- The framework owns job serialization, reservations, retries and failure handling. Conversion jobs have three attempts and a five-second backoff; cleanup jobs have five attempts.
+- Configure supervision in the application. Read [transaction and retry limits](../storage-and-delivery.md#transactions-and-retries), including the commit-to-dispatch crash window.
 
 ## Custom jobs
 
-Register a native job factory instead of a package-specific queue adapter:
+- Register a native job factory:
 
 ```rust
 use laravel::container::Inject;

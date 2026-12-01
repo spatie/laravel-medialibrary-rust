@@ -163,7 +163,7 @@ impl<'a> FileAdder<'a> {
             let disk = storage::disk(&media.disk)?;
             match &mut self.input {
                 Input::Bytes(bytes) => {
-                    disk.put(&media.original_path, bytes.get_ref().clone())
+                    disk.put(&media.original_path, std::mem::take(bytes.get_mut()))
                         .await?
                 }
                 Input::Spool(file) => {
@@ -193,8 +193,8 @@ impl<'a> FileAdder<'a> {
             }
             library.event("media.added", &media).await?;
             if !self.preserve {
-                let source = self.source.clone();
-                let remote = self.disk_source.clone();
+                let source = self.source.take();
+                let remote = self.disk_source.take();
                 db::after_commit(move || async move {
                     if let Some(path) = source {
                         tokio::fs::remove_file(path).await?;

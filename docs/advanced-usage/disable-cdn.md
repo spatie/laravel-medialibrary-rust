@@ -3,6 +3,5 @@ title: Disable CDN
 weight: 12
 ---
 
-The image renderer doesn't load assets from a CDN. Serve `resources/responsive.js` and `resources/responsive.css` from your application when using progressive images.
-
-To change where image URLs point, configure your disk's public URL or use a [custom URL generator](generating-custom-urls.md).
+- Serve `resources/responsive.js` and `resources/responsive.css` from your application for progressive images. The renderer does not load CDN assets.
+- Configure the disk's public URL or a [custom URL generator](generating-custom-urls.md) to change image URLs.

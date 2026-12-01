@@ -3,7 +3,8 @@ title: Installation and setup
 weight: 4
 ---
 
-This package requires Rust 1.99+ and `laravel-rust = 0.1.0`. It is not published to crates.io. Add a path dependency next to your application:
+- Install Rust 1.99+ and use `laravel-rust = 0.1.0`.
+- Add a path dependency next to your application. This package is not published to crates.io:
 
 ```toml
 [dependencies]
@@ -11,7 +12,8 @@ laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-
 spatie-laravel-medialibrary = { path = "../laravel-medialibrary-rust" }
 ```
 
-Register `service_provider()` in `Application::configure().with_providers(...)`. It uses `spatie-laravel-package-tools` to add the real ORM migration, the library singleton, defaults and maintenance commands. Configure the database and named disks through the application's normal configuration:
+- Register `service_provider()` through `with_providers`. Package Tools registers media migrations, the library singleton, defaults and maintenance commands.
+- Configure the application's database and named disks:
 
 ```rust
 use laravel::{Application, config::{database::ConnectionConfig, filesystems::LocalDisk}};
@@ -27,9 +29,9 @@ let app = Application::configure()
     .create();
 ```
 
-Run your application's `migrate --force` command before ingestion. The package owns the `media` table only. The application must also install the framework's `jobs` and `failed_jobs` migrations when using its database queue. The tested schema is in `tests/support/migrations`.
-
-All I/O methods are async and need the real application context, supplied by HTTP handlers, console commands, jobs or `app.scope(async || { ... }).await`.
+- Run the application's `migrate --force` command before ingestion. The package creates `media` and `temporary_uploads`.
+- Install the framework's `jobs` and `failed_jobs` migrations when using its database queue. See the [tested application migrations](https://github.com/spatie/laravel-medialibrary-rust/tree/main/tests/support/migrations).
+- Call async I/O methods within an HTTP handler, console command, job or `app.scope(async || { ... }).await`:
 
 ```rust
 let media = library.add_media_from_string(&your_model, "hello")
@@ -37,11 +39,12 @@ let media = library.add_media_from_string(&your_model, "hello")
 assert_eq!(library.download(&media, "").await?.bytes, b"hello");
 ```
 
-Resolve `MediaLibrary` through the application's container for shared configuration. Set its `Config` section in `with_config`, or register a configured library with `services.instance(library)` for custom strategies and definitions. Workers must resolve the same strategies as HTTP handlers. Never keep credentials in the package.
+- Resolve `MediaLibrary` from the application container for shared configuration. Set its `Config` section in `with_config`, or register a configured instance for custom strategies and definitions. HTTP handlers, workers and maintenance commands must use the same configuration.
+- Defaults are the `public` disk, a 10 MiB input limit, queued conversions on `media`, and tiny responsive placeholders. Set `Config::conversions_disk` for a separate derivative disk.
 
-Defaults are the `public` disk, a 10 MiB input limit, queued conversions on `media`, and tiny responsive placeholders. Separate derivative disks are supported through `Config::conversions_disk`.
+## Environment
 
-The provider reads these environment variables through the native `Env` parser. Invalid typed values fail application startup rather than silently using a default:
+- The provider reads environment variables through the native `Env` parser. Invalid typed values fail application startup.
 
 - `MEDIA_DISK` and optional `MEDIA_CONVERSIONS_DISK` select configured native disks.
 - `MEDIA_MAX_FILE_SIZE` sets the input limit in bytes.
@@ -50,7 +53,7 @@ The provider reads these environment variables through the native `Env` parser. 
 - `QUEUE_CONVERSIONS_BY_DEFAULT` defaults to `true`. Explicit `queued()` and `non_queued()` definitions take precedence.
 - `MEDIA_VERSION_URLS` defaults to `false`; `MEDIA_TINY_PLACEHOLDERS` defaults to `true`.
 
-Application configuration overrides environment defaults. For example:
+- Override environment defaults in application configuration:
 
 ```rust
 use laravel::Application;
@@ -66,14 +69,25 @@ let app = Application::configure()
     .create();
 ```
 
-For custom model/job types, use the library's typed registration methods and register that configured library through `with_services`. See [custom models](advanced-usage/using-your-own-model.md) and [custom jobs](advanced-usage/maintenance.md#custom-jobs).
+- Configure strategies and definitions on a mutable library, then register it through `with_services`. Registration methods return `&mut Self`; fallible registrations return `Result<&mut Self>`:
+
+```rust
+library.path_generator(DefaultPathGenerator { prefix: "media".into() })
+    .file_namer(DefaultFileNamer)
+    .register_model(&article)?
+    .register_collection(&your_model.kind, Collection::new("documents"));
+```
+
+- See [custom models](advanced-usage/using-your-own-model.md) and [custom jobs](advanced-usage/maintenance.md#custom-jobs) for replacement types.
 
 ## Setting up a queue
 
-Use the real `queue:work --queue=media` command. The package no longer implements a queue transport or worker. Queued definitions are serialized into framework jobs; immediate definitions run after the current transaction commits. Deferred scheduling is rejected. See [maintenance](advanced-usage/maintenance.md) and [delivery guarantees](storage-and-delivery.md).
+- Run `queue:work --queue=media` for serialized conversion and cleanup jobs.
+- Immediate definitions run after the current transaction commits. Deferred scheduling is rejected. See [maintenance](advanced-usage/maintenance.md) and [delivery guarantees](storage-and-delivery.md).
 
 <a id="setting-up-optimization-tools"></a>
 
 ## Optimization tools
 
-Install native optimizers separately when required, or use `non_optimized()` on a conversion. Advanced filters and animated images require ImageMagick 7, PDFs need Poppler, and video needs FFmpeg. See [requirements](requirements.md).
+- Install native optimizers separately, or use `non_optimized()` on a conversion.
+- Install ImageMagick 7 for advanced filters and animated images, Poppler for PDFs, and FFmpeg for video. See [requirements](requirements.md).

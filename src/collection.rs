@@ -10,6 +10,8 @@ pub struct FileInfo<'a> {
 
 pub type FileFilter = Arc<dyn Fn(&FileInfo<'_>) -> bool + Send + Sync>;
 
+/// Collection rules and conversions. Register the completed definition on the library.
+#[must_use]
 #[derive(Clone, serde::Deserialize)]
 pub struct Collection {
     pub name: String,
@@ -68,7 +70,7 @@ impl Collection {
         self
     }
     pub fn single_file(self) -> Self {
-        self.only_keep_latest(std::num::NonZeroUsize::new(1).unwrap())
+        self.only_keep_latest(std::num::NonZeroUsize::MIN)
     }
     pub fn only_keep_latest(mut self, count: std::num::NonZeroUsize) -> Self {
         self.keep_latest = Some(count);

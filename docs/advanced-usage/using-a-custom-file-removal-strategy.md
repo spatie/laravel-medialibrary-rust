@@ -3,7 +3,8 @@ title: Using a custom file removal strategy
 weight: 5
 ---
 
-The default `ExactFileRemover` deletes persisted original/conversion/responsive keys through real native disks. It never recursively deletes a shared directory. File removal runs in the native queue worker after database deletion.
+- `ExactFileRemover` deletes saved original, conversion and responsive keys through native disks. It never recursively deletes a shared directory.
+- File removal runs in the worker after database deletion. Implement `FileRemover` to extend cleanup:
 
 ```rust
 use futures_util::future::BoxFuture;
@@ -21,4 +22,4 @@ impl FileRemover for SidecarRemover {
 library.file_remover(SidecarRemover);
 ```
 
-Register the same strategy in worker processes. Removal must be retry-safe: partial deletion can be attempted again after a disk error.
+- Register the same strategy in workers. Removal must be retry-safe; a disk error can trigger another attempt after partial deletion.
