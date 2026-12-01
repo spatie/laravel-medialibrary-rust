@@ -12,6 +12,13 @@ laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-
 spatie-laravel-medialibrary = { path = "../laravel-medialibrary-rust" }
 ```
 
+- Add this patch to the application's workspace-root `Cargo.toml` so Image and Media Library share the pinned Image Optimizer. Cargo ignores patches declared inside dependencies:
+
+```toml
+[patch.crates-io]
+spatie-image-optimizer = { git = "https://github.com/spatie/image-optimizer-rust", rev = "8efa2ff6811f26d4bd15ad5186be50875f878b0b" }
+```
+
 - Register `service_provider()` through `with_providers`. Package Tools registers media migrations, the library singleton, defaults and maintenance commands.
 - Configure the application's database and named disks:
 

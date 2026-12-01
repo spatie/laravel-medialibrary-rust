@@ -980,7 +980,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3122,7 +3122,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3437,7 +3437,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3504,7 +3504,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3779,8 +3779,7 @@ dependencies = [
 [[package]]
 name = "spatie-image"
 version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e5f856fc2ee9b720fe8eb1fab3231de5183360e842951a066719a2c7a1c9aaf"
+source = "git+https://github.com/spatie/image-rust?rev=3fc4d74000688cc12ae5d88346b80edfcce3a027#3fc4d74000688cc12ae5d88346b80edfcce3a027"
 dependencies = [
  "image",
  "spatie-image-optimizer",
@@ -3790,8 +3789,7 @@ dependencies = [
 [[package]]
 name = "spatie-image-optimizer"
 version = "1.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91e9a7df15711ea341357f928f4720a1c9392e5e208661245b5da95ddc58c511"
+source = "git+https://github.com/spatie/image-optimizer-rust?rev=8efa2ff6811f26d4bd15ad5186be50875f878b0b#8efa2ff6811f26d4bd15ad5186be50875f878b0b"
 dependencies = [
  "file-format",
  "same-file",
@@ -4115,7 +4113,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4808,7 +4806,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
