@@ -3783,7 +3783,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a56cb4ce637ef55e2438327135ba2641d63c8f857a025d3c65dc10f247067bbb"
 dependencies = [
  "image",
- "spatie-image-optimizer",
+ "spatie-image-optimizer 0.1.0",
  "thiserror",
 ]
 
@@ -3792,6 +3792,21 @@ name = "spatie-image-optimizer"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b9af41cc758adbcb80f579dc2ad982df1e9a4048e03a70ef4876b42679403fa"
+dependencies = [
+ "file-format",
+ "same-file",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "url",
+ "wait-timeout",
+]
+
+[[package]]
+name = "spatie-image-optimizer"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c62b00a15f76849979b9559b0c0b466f82528432b55b942c2c7a670f52f47459"
 dependencies = [
  "file-format",
  "same-file",
@@ -3816,7 +3831,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-image",
- "spatie-image-optimizer",
+ "spatie-image-optimizer 1.0.1",
  "spatie-laravel-package-tools",
  "tempfile",
  "thiserror",
