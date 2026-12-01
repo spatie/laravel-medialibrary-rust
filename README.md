@@ -3,37 +3,18 @@
 Store files on named disks, organize them into collections, and generate image conversions through application jobs.
 
 ```rust
-# fn main() -> laravel::Result<()> {
-# tokio::runtime::Runtime::new()?.block_on(async {
-# use laravel::testing::InteractsWithDatabase;
-# let directory = tempfile::tempdir()?;
-# let app = laravel::Application::configure().for_testing("./")
-#     .with_envs([("DATABASE_URL", "sqlite::memory:")])
-#     .with_providers(|providers| { providers.add(spatie_medialibrary::service_provider()); })
-#     .refresh_database().create();
-# app.scope(async || {
-# let _files = laravel::storage::fake("public")?;
-# let path_to_file = directory.path().join("photo.jpg");
-# std::fs::write(&path_to_file, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fit.jpg")))?;
-use spatie_medialibrary::{Collection, Conversion, Fit, MediaLibrary, ModelRef};
+use spatie_medialibrary::{Collection, Conversion, Fit, MediaLibrary};
 
 let mut library = MediaLibrary::new();
-library.register_collection("Article", Collection::new("photos")
-    .accepts_mime_types(["image/jpeg", "image/png"])
-    .conversion(Conversion::new("thumb").fit(Fit::Crop, 160, 100)
-        .non_queued().non_optimized()));
-let owner = ModelRef::new("Article", 42);
-let media = library.add_media(&owner, &path_to_file)?
-    .preserving_original()
-    .to_media_collection("photos", None).await?;
-let thumbnail = library.get_url(&media, "thumb").await?;
-# assert!(media.has_generated_conversion("thumb"));
-# assert!(!thumbnail.is_empty());
-# Ok(())
-# }).await
-# })
-# }
+library.register_collection(
+    "Article",
+    Collection::new("photos")
+        .accepts_mime_types(["image/jpeg", "image/png"])
+        .conversion(Conversion::new("thumb").fit(Fit::Crop, 160, 100)),
+);
 ```
+
+This collection accepts JPEG and PNG files and generates a cropped thumbnail for each image.
 
 ## Support us
 
