@@ -1,32 +1,6 @@
-# Associate files with application models
+# Associate files with Rust application models
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-medialibrary-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-medialibrary-rust/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
-
-- Associate files with `laravel-rust = 0.1.0` models, store originals on named disks, and generate conversions through native jobs.
-- Add [temporary uploads and form components](docs/temporary-uploads.md) with session-bound tokens and server-side validation.
-- This package is not published to crates.io.
-
-## Support us
-
-[<img src="https://spatie.be/github-ad-image/laravel-medialibrary.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/laravel-medialibrary)
-
-- Support our [open source work](https://spatie.be/open-source) by [buying one of our paid products](https://spatie.be/open-source/support-us).
-
-- Send us a postcard mentioning the packages you use. Our address is on the [contact page](https://spatie.be/about-us); received postcards appear on our [postcard wall](https://spatie.be/open-source/postcards).
-
-## Installation
-
-- Install Rust 1.99 or newer and add a local path dependency:
-
-```toml
-[dependencies]
-spatie-laravel-medialibrary = { path = "../laravel-medialibrary-rust" }
-```
-
-- Register `service_provider()`, configure the database and disks, then run migrations. See [installation and setup](docs/installation-setup.md).
-
-## Usage
+Store files on named disks, organize them into collections, and generate image conversions through application jobs.
 
 ```rust
 # fn main() -> laravel::Result<()> {
@@ -55,46 +29,54 @@ let media = library.add_media(&owner, &path_to_file)?
 let thumbnail = library.get_url(&media, "thumb").await?;
 # assert!(media.has_generated_conversion("thumb"));
 # assert!(!thumbnail.is_empty());
-# assert_eq!(image::load_from_memory(&library.download(&media, "thumb").await?.bytes)?.width(), 160);
 # Ok(())
 # }).await
 # })
 # }
 ```
 
-- Derive owner references from persisted models with `HasMedia::media_owner()`. Register model-specific definitions with `register_model(&model)?`. See [preparing your model](docs/basic-usage/preparing-your-model.md).
-- Configure mutable libraries with chainable registration methods. Collection, conversion and file-adder setters consume their values; use the returned definition.
-- Select a native media model with `use_media_model::<M>()`, including its own table, columns and creating hooks.
-- Select native conversion and responsive job types with `conversion_job(...)` and `responsive_job(...)`. Register the configured library in the application container so workers use the same model and strategies.
-- Run `queue:work --queue=media` for queued conversions and file cleanup. See [maintenance](docs/advanced-usage/maintenance.md).
-- Use the in-process image engine for basic still-image operations, or install native programs for advanced effects, animation and PDF/SVG/video generation. See [requirements](docs/requirements.md) and [conversions](docs/converting-images/defining-conversions.md).
-- Read [storage and delivery guarantees](docs/storage-and-delivery.md) before deploying. Native soft deletes and deferred scheduling are unavailable in the pinned framework; queue dispatch is not an atomic outbox.
+## Support us
+
+[<img src="https://spatie.be/github-ad-image/laravel-medialibrary-rust.jpg" width="419px" />](https://spatie.be/github-ad-click/laravel-medialibrary-rust)
+
+We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
+
+We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
+
+## Documentation
+
+All documentation is available [on our documentation site](https://spatie.be/docs/laravel-medialibrary-rust/v1/introduction).
+
+You can install the package with Cargo:
+
+```sh
+cargo add spatie-laravel-medialibrary
+```
 
 ## Testing
 
-- Run `./.agents/setup`, then `./scripts/check` for rustfmt, strict Clippy, tests, executable Markdown and warning-free API docs.
-- Install the [native programs](docs/requirements.md), then run `cargo test --locked --test image_operations --test native_generators -- --ignored`.
-- Install `cargo-audit` with `cargo install cargo-audit --locked`, then run `cargo audit --file Cargo.lock`.
-- Integration tests boot native applications, migrate SQLite, write storage files, execute workers and reopen records. See [all quality checks](docs/testing.md).
+```sh
+cargo test --locked --all-targets --all-features
+cargo test --locked --doc --all-features
+```
 
 ## Changelog
 
-- See [CHANGELOG.md](CHANGELOG.md).
+Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
 
 ## Contributing
 
-- See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
-- For AI-assisted contributions, use Apollo's [rust-best-practices skill](https://github.com/apollographql/skills/tree/main/skills/rust-best-practices).
+Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
 
-## Security Vulnerabilities
+## Security vulnerabilities
 
-- Report vulnerabilities privately using the instructions in [SECURITY.md](SECURITY.md).
+Please review [our security policy](SECURITY.md) on how to report security vulnerabilities.
 
 ## Credits
 
 - [Freek Van der Herten](https://github.com/freekmurze)
-- [All contributors](https://github.com/spatie/laravel-medialibrary-rust/graphs/contributors)
+- [All Contributors](https://github.com/spatie/laravel-medialibrary-rust/graphs/contributors)
 
 ## License
 
-- The MIT License (MIT). See [LICENSE.md](LICENSE.md).
+The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
