@@ -9,7 +9,7 @@ weight: 5
 - Install Poppler's `pdftoppm` for PDF thumbnails and FFmpeg for video frames.
 - Install native optimizers separately for `spatie-image-optimizer = 0.1.0`. Sandbox external programs when handling untrusted input.
 - Raster formats are JPEG, PNG, GIF, WebP, BMP, TIFF and AVIF. Animated output retains frames from GIF/WebP animations and multi-page TIFF; still output selects the first frame. Codec support depends on the installed native build.
-- Serve the optional progressive renderer's browser module and stylesheet from your application. Image delivery still works without JavaScript.
+- Load the optional progressive renderer's embedded browser module and stylesheet from `/vendor/media-library/` using Laravel's `vendor_asset` helper. Image delivery still works without JavaScript.
 
 ## Older versions
 

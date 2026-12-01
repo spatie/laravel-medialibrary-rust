@@ -3,7 +3,7 @@ mod http;
 mod model;
 mod validation;
 
-pub use http::{COMPONENT_SCRIPT, COMPONENT_STYLES, routes};
+pub use http::{COMPONENT_SCRIPT, COMPONENT_STYLES, discard, routes, upload};
 pub use model::{TemporaryUpload, TemporaryUploadModel};
 pub use validation::UploadRules;
 

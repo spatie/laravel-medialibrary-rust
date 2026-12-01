@@ -33,7 +33,7 @@ mod output;
 mod records;
 pub use maintenance::{MaintenanceReport, Selection};
 
-/// Register media defaults, embedded migrations, maintenance commands and the library.
+/// Register media defaults, embedded migrations and assets, maintenance commands and the library.
 pub fn service_provider() -> impl ServiceProvider {
     Package::new("media-library")
         .config(|config, env| {
@@ -44,6 +44,8 @@ pub fn service_provider() -> impl ServiceProvider {
         .command::<maintenance::Regenerate>()
         .command::<maintenance::Clean>()
         .register(|app| {
+            app.routing()
+                .assets("media-library", laravel::embed!("resources"));
             app.singleton(|app| async move { Ok(MediaLibrary::from_config(app.config())) });
         })
 }

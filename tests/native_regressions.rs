@@ -2,10 +2,53 @@ mod support;
 
 use laravel::{
     Application, db, event, queue, storage,
-    testing::{InteractsWithDatabase, MakesConsoleRequests},
+    testing::{InteractsWithDatabase, MakesConsoleRequests, MakesHttpRequests},
 };
 use serde_json::json;
 use spatie_medialibrary::*;
+
+#[laravel::test]
+async fn provider_serves_embedded_assets_with_application_overrides() -> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let overrides = root.path().join("public/vendor/media-library");
+    std::fs::create_dir_all(&overrides)?;
+    std::fs::write(overrides.join("uploads.css"), "/* application styles */")?;
+    let app = Application::configure()
+        .for_testing(root.path())
+        .with_providers(|providers| {
+            providers.add(service_provider());
+        })
+        .create();
+
+    for (file, expected, content_type) in [
+        (
+            "responsive.js",
+            include_str!("../resources/responsive.js"),
+            "text/javascript",
+        ),
+        (
+            "responsive.css",
+            include_str!("../resources/responsive.css"),
+            "text/css",
+        ),
+        ("uploads.js", uploads::COMPONENT_SCRIPT, "text/javascript"),
+        ("uploads.css", "/* application styles */", "text/css"),
+    ] {
+        let url = app
+            .scope(async || laravel::url::vendor_asset("media-library", file))
+            .await;
+        assert!(url.contains(&format!("/vendor/media-library/{file}?id=")));
+        app.get(url)
+            .await
+            .assert_ok()
+            .assert_header("content-type", content_type)
+            .assert_see_html(expected);
+    }
+    app.get("/vendor/media-library/missing.js")
+        .await
+        .assert_not_found();
+    Ok(())
+}
 
 fn application() -> Application {
     Application::configure()

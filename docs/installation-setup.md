@@ -9,14 +9,14 @@ weight: 4
 ```toml
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-sqlite"] }
-spatie-laravel-medialibrary = "0.1.1"
+spatie-laravel-medialibrary = "0.1.2"
 ```
 
 - The package enables Laravel's backend-neutral `database` feature. Select `database-sqlite`, `database-postgres` or `database-mysql` on your application's Laravel dependency; SQLite above is an example, not a package requirement.
 
 - Image and Media Library use the same crates.io Image Optimizer dependency. No workspace-root patch is needed.
 
-- Register `service_provider()` through `with_providers`. Package Tools registers media migrations, the library singleton, defaults and maintenance commands.
+- Register `service_provider()` through `with_providers`. Package Tools registers media migrations, the library singleton, defaults, embedded browser assets and maintenance commands.
 - Configure the application's database and named disks:
 
 ```rust
@@ -34,6 +34,7 @@ let app = Application::configure()
 ```
 
 - Run the application's `migrate --force` command before ingestion. The package creates `media` and `temporary_uploads`.
+- Migrations ship in the crate and run alongside application migrations. The package build script watches the migration directory, including file additions, edits and renames; consuming applications do not copy package migrations.
 - Install the framework's `jobs` and `failed_jobs` migrations when using its database queue. See the [tested application migrations](https://github.com/spatie/laravel-medialibrary-rust/tree/main/tests/support/migrations).
 - Call async I/O methods within an HTTP handler, console command, job or `app.scope(async || { ... }).await`:
 

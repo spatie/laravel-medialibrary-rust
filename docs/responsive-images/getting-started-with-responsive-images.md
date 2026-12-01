@@ -44,7 +44,14 @@ weight: 1
 ### Progressive image loading
 
 - Responsive generation includes a tiny blurred placeholder by default. Its data URI appears in the initial HTML without another request.
-- Serve `resources/responsive.css` and load `resources/responsive.js` with `type="module"`. The module hides the placeholder after a successful image load and handles dynamically inserted images.
+- The provider embeds the stylesheet and browser module. Load them from a Laravel view using hash-versioned URLs:
+
+```html
+<link rel="stylesheet" href="{{ vendor_asset('media-library', 'responsive.css') }}">
+<script type="module" src="{{ vendor_asset('media-library', 'responsive.js') }}"></script>
+```
+
+- Override either file in `public/vendor/media-library/` in your application. The module hides the placeholder after a successful image load and handles dynamically inserted images. No Node or Vite build is needed in the consuming application.
 - Set `library.config.tiny_placeholders = false` to disable placeholders.
 
 ### Generating the necessary images

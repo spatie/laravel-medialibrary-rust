@@ -34,6 +34,8 @@ You can install the package with Cargo:
 cargo add spatie-laravel-medialibrary
 ```
 
+Register `service_provider()` in your application's `with_providers` callback and run `migrate`. Select a Laravel database driver in the application. The provider embeds the browser assets at `/vendor/media-library/`; override individual files in `public/vendor/media-library/`. See [installation](https://spatie.be/docs/laravel-medialibrary-rust/v1/installation-setup) for configuration and service overrides.
+
 ## Testing
 
 ```sh

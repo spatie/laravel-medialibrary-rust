@@ -32,7 +32,8 @@ pub fn routes<M: TemporaryUploadModel>(router: &mut Router) {
     router.post("/media-library/uploads/discard", discard::<M>);
 }
 
-async fn upload<M: TemporaryUploadModel>(
+/// Accept a temporary upload through an authenticated, session-enabled web route.
+pub async fn upload<M: TemporaryUploadModel>(
     uploads: Inject<TemporaryUploads<M>>,
     request: Request,
 ) -> laravel::Result<Json<serde_json::Value>> {
@@ -59,7 +60,8 @@ async fn upload<M: TemporaryUploadModel>(
     })))
 }
 
-async fn discard<M: TemporaryUploadModel>(
+/// Discard a temporary upload belonging to the current session.
+pub async fn discard<M: TemporaryUploadModel>(
     uploads: Inject<TemporaryUploads<M>>,
     request: Request,
 ) -> laravel::Result<Json<serde_json::Value>> {

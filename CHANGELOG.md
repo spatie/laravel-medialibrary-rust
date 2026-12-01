@@ -4,6 +4,11 @@ All notable changes to `spatie-laravel-medialibrary` will be documented in this 
 
 ## Unreleased
 
+## 0.1.2
+
+- Serve embedded browser assets through Laravel's native asset routing, with hash-versioned URLs and application overrides in `public/vendor/media-library/`.
+- Export upload and discard handlers for application-owned routes and handler-based URL generation.
+
 ## 0.1.1
 
 - Stream URL ingestion through a reusable Laravel HTTP client, with native HTTP fakes and tracing, bounded temporary-file storage and a total download timeout.

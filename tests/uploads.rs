@@ -5,6 +5,35 @@ use laravel::{db, model::create, storage};
 use serde_json::json;
 use spatie_medialibrary::{uploads::*, *};
 
+#[laravel::test]
+async fn public_upload_handlers_support_application_routes_and_url_generation()
+-> laravel::Result<()> {
+    let app = laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(|providers| {
+            providers.add(service_provider());
+        })
+        .with_routing(|routing, _| {
+            routing.web(|router| {
+                router.post("/attachments", upload::<TemporaryUpload>);
+                router.post("/attachments/discard", discard::<TemporaryUpload>);
+            });
+        })
+        .create();
+    app.scope(async || {
+        assert_eq!(
+            laravel::url::route(upload::<TemporaryUpload>, ())?,
+            "http://localhost/attachments"
+        );
+        assert_eq!(
+            laravel::url::route(discard::<TemporaryUpload>, ())?,
+            "http://localhost/attachments/discard"
+        );
+        Ok(())
+    })
+    .await
+}
+
 // TemporaryUpload, upload controller, prune, and item/group rule scenarios from
 // Media Library Pro, exercised through the native ORM, storage and queue.
 struct UuidPath;

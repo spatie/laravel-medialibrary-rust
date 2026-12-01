@@ -13,6 +13,7 @@ weight: 99
 - `event::fake()` checks typed conversion and collection event payloads, including rollback suppression.
 - `laravel::http::client::fake()` intercepts default URL ingestion. Download regressions cover multi-chunk size boundaries, misleading response lengths, HTTP failures, URL restrictions and synchronous custom stream overrides.
 - Native database assertions check persisted rows and jobs. Custom model/job regressions use a real custom table, native creating hooks, a database worker and maintenance commands.
+- HTTP regressions check the provider's embedded browser assets, MIME types, hash-versioned URLs and application files in `public/vendor/media-library/`. Public upload handlers also support application-owned paths and handler-based URL generation.
 
 - Refreshed in-memory fixtures use `for_testing("./")` to avoid framework 0.1.0's Windows absolute-path URL round-trip bug. File-backed tests use absolute temporary paths and real workers.
 - Coverage includes owners and deletion hooks, restart persistence, conversion output, cleanup, rollback, typed errors, events, revision conflicts, rename rollback, collections, ordering, ZIP contents, responsive variants and scoped cleanup.

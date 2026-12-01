@@ -14,7 +14,14 @@ weight: 12
 
 ## Form components
 
-- Include `uploads::COMPONENT_STYLES` in the application's CSS and `uploads::COMPONENT_SCRIPT` as a module. These are self-contained browser custom elements; they do not require Blade, Livewire, React or a JavaScript build tool.
+- The provider embeds the browser custom elements. Load them in a Laravel view with hash-versioned asset URLs; no JavaScript build tool or package source tree is required:
+
+```html
+<link rel="stylesheet" href="{{ vendor_asset('media-library', 'uploads.css') }}">
+<script type="module" src="{{ vendor_asset('media-library', 'uploads.js') }}"></script>
+```
+
+- Override either file in `public/vendor/media-library/` in your application. `uploads::COMPONENT_STYLES` and `uploads::COMPONENT_SCRIPT` remain available for applications that bundle or inline the files themselves.
 - Supply the native CSRF token in a `meta` element named `csrf-token`.
 - Use the attachment component for a single file, or add `multiple`. Use the collection component for multiple files with editable properties and keyboard-accessible ordering.
 
@@ -27,6 +34,7 @@ weight: 12
 - Set the element's `value` property to an array of authorized existing items to edit a saved collection. Include `uuid`, `name`, `size`, `custom_properties` and optionally `preview_url`. Serialize safely; never interpolate unescaped user text into scripts.
 - Listen for the bubbling `media-change` event for client-side integrations. `event.detail` and `element.value` are independent copies, not mutable internal state.
 - Override `upload-url` and `discard-url` when using application-owned controllers. Removing an existing item only changes the form until the collection is saved. Removing a temporary item calls the session-protected discard endpoint.
+- The public `uploads::upload::<YourUpload>` and `uploads::discard::<YourUpload>` handlers can also be mounted at application-owned paths. Keep them in an authenticated web group with authorization and rate limiting. Generate URLs with `laravel::url::route(handler, ())` so links follow the registered paths.
 - Uploading disables conflicting controls and blocks form submission until it finishes. Errors appear beside the component. A failed upload retains already completed items so the user can retry.
 - The local-only example at [examples/uploads.rs](https://github.com/spatie/laravel-medialibrary-rust/blob/main/examples/uploads.rs) runs real sessions, CSRF, SQLite, storage, upload, discard and collection saving. Do not deploy its demonstration encryption key or unauthenticated session-owned drafts.
 
