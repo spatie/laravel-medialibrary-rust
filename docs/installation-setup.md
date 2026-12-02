@@ -35,6 +35,7 @@ let app = Application::configure()
 
 - Run the application's `migrate --force` command before ingestion. The package creates `media` and `temporary_uploads`.
 - Migrations ship in the crate and run alongside application migrations. The package build script watches the migration directory, including file additions, edits and renames; consuming applications do not copy package migrations.
+- Set `Config::run_migrations` to `false`, or `MEDIA_RUN_MIGRATIONS=false`, when the application owns these tables, for example an application that keeps an existing database. The package then registers no migrations; create the tables with application migrations instead.
 - Install the framework's `jobs` and `failed_jobs` migrations when using its database queue. See the [tested application migrations](https://github.com/spatie/laravel-medialibrary-rust/tree/main/tests/support/migrations).
 - Call async I/O methods within an HTTP handler, console command, job or `app.scope(async || { ... }).await`:
 
@@ -57,6 +58,7 @@ assert_eq!(library.download(&media, "").await?.bytes, b"hello");
 - `MEDIA_QUEUE` sets the queue name, defaulting to `media`.
 - `QUEUE_CONVERSIONS_BY_DEFAULT` defaults to `true`. Explicit `queued()` and `non_queued()` definitions take precedence.
 - `MEDIA_VERSION_URLS` defaults to `false`; `MEDIA_TINY_PLACEHOLDERS` defaults to `true`.
+- `MEDIA_RUN_MIGRATIONS` defaults to `true`. Set it to `false` to skip the package migrations.
 
 - Override environment defaults in application configuration:
 

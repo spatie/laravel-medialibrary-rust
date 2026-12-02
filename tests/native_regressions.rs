@@ -85,6 +85,55 @@ fn application() -> Application {
         .create()
 }
 
+fn application_without_package_migrations() -> Application {
+    Application::configure()
+        .for_testing("./")
+        .with_envs([
+            ("DATABASE_URL", "sqlite::memory:"),
+            ("MEDIA_RUN_MIGRATIONS", "false"),
+        ])
+        .with_providers(|providers| {
+            providers.add(service_provider());
+        })
+        .with_migrations(support::migrations())
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = crate::application_without_package_migrations)]
+async fn disabling_package_migrations_leaves_media_tables_to_the_application(
+    app: Application,
+) -> laravel::Result<()> {
+    assert!(!app.config().section::<Config>().run_migrations);
+    let tables = db::transaction(async |tx| {
+        let mut exists = Vec::new();
+        for table in ["media", "temporary_uploads", "articles"] {
+            exists.push(tx.schema().has_table(table).await?);
+        }
+        Ok::<_, laravel::Error>(exists)
+    })
+    .await?;
+    assert_eq!(tables, [false, false, true]);
+    Ok(())
+}
+
+#[laravel::test(app = crate::application)]
+async fn package_migrations_create_media_tables_by_default(
+    app: Application,
+) -> laravel::Result<()> {
+    assert!(app.config().section::<Config>().run_migrations);
+    let tables = db::transaction(async |tx| {
+        let mut exists = Vec::new();
+        for table in ["media", "temporary_uploads"] {
+            exists.push(tx.schema().has_table(table).await?);
+        }
+        Ok::<_, laravel::Error>(exists)
+    })
+    .await?;
+    assert_eq!(tables, [true, true]);
+    Ok(())
+}
+
 #[test]
 fn framework_failures_expose_their_source() {
     let error = Error::from(laravel::Error::msg("disk unavailable"));

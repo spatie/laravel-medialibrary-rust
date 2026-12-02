@@ -4,6 +4,8 @@ All notable changes to `spatie-laravel-medialibrary` will be documented in this 
 
 ## Unreleased
 
+- Add `Config::run_migrations` and `MEDIA_RUN_MIGRATIONS` so applications that own the `media` and `temporary_uploads` tables can skip the package migrations.
+
 ## 0.1.2
 
 - Serve embedded browser assets through Laravel's native asset routing, with hash-versioned URLs and application overrides in `public/vendor/media-library/`.

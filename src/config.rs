@@ -15,6 +15,7 @@ pub struct Config {
     pub responsive_images_scheduling: Scheduling,
     pub version_urls: bool,
     pub tiny_placeholders: bool,
+    pub run_migrations: bool,
 }
 
 impl Default for Config {
@@ -37,6 +38,7 @@ impl Default for Config {
             responsive_images_scheduling: Scheduling::Queued,
             version_urls: false,
             tiny_placeholders: true,
+            run_migrations: true,
         }
     }
 }
@@ -59,6 +61,9 @@ impl Config {
         config.tiny_placeholders = env
             .get("MEDIA_TINY_PLACEHOLDERS")
             .unwrap_or(config.tiny_placeholders);
+        config.run_migrations = env
+            .get("MEDIA_RUN_MIGRATIONS")
+            .unwrap_or(config.run_migrations);
         config
     }
 }

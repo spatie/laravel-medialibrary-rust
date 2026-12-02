@@ -34,16 +34,21 @@ mod records;
 pub use maintenance::{MaintenanceReport, Selection};
 
 /// Register media defaults, embedded migrations and assets, maintenance commands and the library.
+///
+/// Set `Config::run_migrations` to `false`, or `MEDIA_RUN_MIGRATIONS=false`, when the application
+/// owns the `media` and `temporary_uploads` tables.
 pub fn service_provider() -> impl ServiceProvider {
     Package::new("media-library")
         .config(|config, env| {
             config.set(Config::from_env(env));
         })
-        .migrations(db::migrations!("migrations"))
         .command::<maintenance::Clear>()
         .command::<maintenance::Regenerate>()
         .command::<maintenance::Clean>()
         .register(|app| {
+            if app.config().section::<Config>().run_migrations {
+                app.migrations().add(db::migrations!("migrations"));
+            }
             app.routing()
                 .assets("media-library", laravel::embed!("resources"));
             app.singleton(|app| async move { Ok(MediaLibrary::from_config(app.config())) });
