@@ -28,8 +28,8 @@ path = "src/main.rs"
 required-features = ["runtime"]
 
 [dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
-spatie-laravel-package-tools = { version = "0.1.0", features = ["database"] }
+laravel = { package = "laravel-rust", version = "0.1.4", default-features = false, features = ["database"] }
+spatie-laravel-package-tools = { version = "0.1.3", features = ["database"] }
 tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread"] }
 tokio-util = { version = "0.7", features = ["io"] }
 futures-util = "0.3"
@@ -49,7 +49,7 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 zip = { version = "9.8", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
+laravel = { package = "laravel-rust", version = "0.1.4", default-features = false, features = ["database-sqlite"] }
 
 [lints.rust]
 unsafe_code = "forbid"

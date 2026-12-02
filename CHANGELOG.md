@@ -4,6 +4,8 @@ All notable changes to `spatie-laravel-medialibrary` will be documented in this 
 
 ## Unreleased
 
+- Allow `laravel-rust` 0.1.4 and later compatible patches, and require `spatie-laravel-package-tools` 0.1.3, so applications on Laravel Rust 0.1.4 can use the package without conflicting framework pins.
+
 ## 0.1.2
 
 - Serve embedded browser assets through Laravel's native asset routing, with hash-versioned URLs and application overrides in `public/vendor/media-library/`.

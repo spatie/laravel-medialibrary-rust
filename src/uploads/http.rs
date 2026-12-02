@@ -19,7 +19,7 @@ struct UploadRequest {
     name: String,
 }
 
-#[derive(Deserialize)]
+#[laravel::input]
 struct DiscardRequest {
     uuid: uuid::Uuid,
 }

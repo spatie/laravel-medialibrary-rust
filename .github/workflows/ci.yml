@@ -64,7 +64,7 @@ jobs:
           version = "0.0.0"
           edition = "2024"
           [dependencies]
-          laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-$backend"] }
+          laravel = { package = "laravel-rust", version = "0.1.4", default-features = false, features = ["database-$backend"] }
           spatie-laravel-medialibrary = { path = "$GITHUB_WORKSPACE" }
           EOF
             echo 'fn main() { let _ = spatie_medialibrary::MediaLibrary::new(); let _ = spatie_medialibrary::service_provider(); }' > "$consumer/src/main.rs"

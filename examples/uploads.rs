@@ -88,7 +88,7 @@ async fn page(uploads: Inject<TemporaryUploads>, request: Request) -> laravel::R
     .with_header("Content-Type", "text/html; charset=utf-8"))
 }
 
-#[derive(serde::Deserialize)]
+#[laravel::input]
 struct SaveRequest {
     media: String,
     attachment: String,

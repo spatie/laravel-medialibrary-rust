@@ -3,12 +3,12 @@ title: Installation and setup
 weight: 4
 ---
 
-- Install Rust 1.99+ and use `laravel-rust = 0.1.0`.
+- Install Rust 1.99+ and use `laravel-rust` 0.1.4 or a compatible later patch.
 - Add the crates.io dependency to your application:
 
 ```toml
 [dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-sqlite"] }
+laravel = { package = "laravel-rust", version = "0.1.4", features = ["database-sqlite"] }
 spatie-laravel-medialibrary = "0.1.2"
 ```
 
