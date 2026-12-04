@@ -3,5 +3,4 @@ title: API
 weight: 8
 ---
 
-- See [adding files](adding-files.md) and [defining conversions](defining-conversions.md).
-- Run `cargo doc --open` for Rust signatures.
+These pages describe the methods for [adding files](adding-files.md) and [defining conversions](defining-conversions.md). For the full Rust signatures, run `cargo doc --open`.

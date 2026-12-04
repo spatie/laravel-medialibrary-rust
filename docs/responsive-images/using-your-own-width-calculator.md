@@ -3,15 +3,15 @@ title: Using your own width calculator
 weight: 2
 ---
 
-- Register a `WidthCalculator` with `library.width_calculator(...)` to choose responsive image widths.
+When generating responsive images, Media Library calculates a set of target widths first. You can choose the calculator that picks those widths by registering a `WidthCalculator` with `library.width_calculator(...)`.
 
 ### The default calculator
 
-- `FileSizeOptimizedWidthCalculator` estimates widths at roughly 70% of the previous variation's file size. It stops below an estimated 10 KiB or 20 pixels wide.
+By default, Media Library uses `FileSizeOptimizedWidthCalculator`. It picks target widths so each variation is roughly 70% the file size of the previous one. It stops once the estimated file size drops below 10 KiB or the width goes under 20 pixels. Larger images naturally end up with more variations than smaller ones.
 
 ### Using your own width calculator
 
-- Return positive widths no larger than the source image, without duplicates:
+If you need fixed breakpoints or your own formula, implement `WidthCalculator`. Its `widths` method receives the file size in bytes and the image's width and height. Return positive widths no larger than the source image, without duplicates:
 
 ```rust
 use spatie_medialibrary::WidthCalculator;
@@ -23,3 +23,5 @@ impl WidthCalculator for Breakpoints {
 }
 assert_eq!(Breakpoints.widths(100_000, 900, 600), vec![320, 640]);
 ```
+
+For a 900 pixel wide image, this calculator returns 320 and 640, because 1280 is wider than the source. Generation fails with an error if a calculator returns zero or a width larger than the source image.

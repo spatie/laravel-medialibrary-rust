@@ -3,8 +3,13 @@ title: Using a custom file removal strategy
 weight: 5
 ---
 
-- `ExactFileRemover` deletes saved original, conversion and responsive keys through native disks. It never recursively deletes a shared directory.
-- File removal runs in the worker after database deletion. Implement `FileRemover` to extend cleanup:
+When you delete a media item, the default `ExactFileRemover` deletes the saved original, conversion and responsive image keys through native disks. It never recursively deletes a shared directory, so it also works when a custom directory structure groups many files into shared folders.
+
+File removal runs in the worker after the database row has been deleted.
+
+## Writing your own `FileRemover`
+
+If you need to clean up more than the saved keys, implement `FileRemover` and register it with `library.file_remover(...)`. This example deletes a sidecar metadata file and then hands over to `ExactFileRemover`:
 
 ```rust
 use futures_util::future::BoxFuture;
@@ -22,4 +27,4 @@ impl FileRemover for SidecarRemover {
 library.file_remover(SidecarRemover);
 ```
 
-- Register the same strategy in workers. Removal must be retry-safe; a disk error can trigger another attempt after partial deletion.
+Register the same strategy in your workers, because that's where removal runs. Make removal retry-safe. A disk error can trigger another attempt after some files were already deleted.

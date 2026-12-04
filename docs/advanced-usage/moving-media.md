@@ -3,18 +3,20 @@ title: Moving media
 weight: 7
 ---
 
-- Use `move_media` to move a file to another model:
+You can move a media item from one model (or collection or disk) to another with `move_media`:
 
 ```rust
 let media_item = library.get_first_media(&your_model, "images").await?.unwrap();
 let moved_media_item = library.move_media(media_item.id, &another_model, "new-collection", Some("conversions")).await?;
 ```
 
-- Register the destination model's conversions before moving. The new media retains its UUID, name and custom properties and runs those conversions.
+Under the hood, `move_media` copies the file to the other model and deletes the original media, all in one transaction. The new media keeps the UUID, name, order, custom properties and manipulations of the original. Unlike in PHP, the UUID is retained. On a PHP-layout media table it gets a new UUID. The last argument is an optional disk, and there is no argument to rename the file.
+
+Register the destination model's conversions before you move. The moved media runs those conversions.
 
 ## Copying media
 
-- Use `copy_to` to copy a file with a new UUID while retaining the original:
+To duplicate a media item onto another model while keeping the original intact, use `copy_to`. The copy gets a new UUID:
 
 ```rust
 let media_item = library.get_first_media(&your_model, "images").await?.unwrap();

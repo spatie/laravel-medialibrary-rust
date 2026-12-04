@@ -3,8 +3,9 @@ title: Generating custom URLs
 weight: 9
 ---
 
-- `get_url` delegates to the configured disk or a registered `UrlGenerator`.
-- Implement `UrlGenerator` for application routes, private delivery or another URL policy:
+Whenever you call `get_url`, Media Library asks the media's disk for the URL. If you registered a `UrlGenerator`, it asks your generator instead.
+
+If you serve files through application routes, deliver private files, or follow another URL policy, you can write your own URL generator by implementing `UrlGenerator`:
 
 ```rust
 use spatie_medialibrary::{Result, UrlGenerator};
@@ -25,4 +26,8 @@ impl UrlGenerator for Routes {
 assert_eq!(Routes.url("public", "1/a b.png", None)?, "https://example.com/media/1/a%20b.png");
 ```
 
-- Register it with `library.url_generator(Routes)`. Implement `temporary_url` for expiring links.
+The `version` argument is only set when `version_urls` is enabled in the config. It holds the media's `updated_at` timestamp.
+
+Then register your generator with `library.url_generator(Routes)`.
+
+For expiring links, also implement `temporary_url`. `get_temporary_url` calls it when a generator is registered. The default implementation returns an error.

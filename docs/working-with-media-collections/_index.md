@@ -3,5 +3,4 @@ title: Working with media collections
 weight: 2
 ---
 
-- Use [simple names](simple-media-collections.md) to group files.
-- [Define rules](defining-media-collections.md) for validation, disks and limits.
+You can group files with [simple collection names](simple-media-collections.md). When you need more control, [define collections](defining-media-collections.md) with their own validation rules, disks and limits.

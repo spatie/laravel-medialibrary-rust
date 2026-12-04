@@ -3,5 +3,4 @@ title: Converting other file types
 weight: 6
 ---
 
-- Use [native generators](using-image-generators.md) to rasterize non-image sources.
-- Add [custom generators](creating-a-custom-image-generator.md) for application-specific formats.
+Media Library can create image previews of files that aren't images. You can use the [native generators](using-image-generators.md) to rasterize PDFs, SVGs and videos, and add [custom generators](creating-a-custom-image-generator.md) for your application's own formats.

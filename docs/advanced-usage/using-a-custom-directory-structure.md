@@ -3,7 +3,7 @@ title: Using a custom directory structure
 weight: 5
 ---
 
-- Default paths start with the media ID. Originals and derivative attempts have unique keys:
+By default, each media item is stored under a directory named after its ID. Originals and every derivative attempt also get their own unique key inside that directory:
 
 ```text
 1/{uuid}/photo.jpg
@@ -12,8 +12,11 @@ weight: 5
 2/{uuid}/photo.jpg
 ```
 
-- Separate keys allow duplicate filenames without overwriting existing files.
-- Implement `PathGenerator` to change the directory structure:
+Because every file gets its own key, two files with the same name never overwrite each other.
+
+## Writing a custom `PathGenerator`
+
+To change this directory layout, implement `PathGenerator`:
 
 ```rust
 use spatie_medialibrary::{Media, PathGenerator};
@@ -27,19 +30,18 @@ impl PathGenerator for UuidPaths {
 }
 ```
 
-- Register it with `library.path_generator(UuidPaths)`. Override `conversions_directory` and `responsive_directory` to change derivative directories. Return relative paths unique to each media item.
+Register it with `library.path_generator(UuidPaths)`. By default, conversions go to a `conversions` subdirectory and responsive images to a `responsive-images` subdirectory of `directory`. Override `conversions_directory` and `responsive_directory` to change them. Return relative paths that are unique to each media item.
 
 ### Model-specific paths
 
-- Use `media.owner.kind` in the generator to choose paths by model kind.
+There is no separate registry of per-model generators. Read `media.owner.kind` inside your generator to choose paths by model kind.
 
 ### Registering a generator
 
-- Construct and register the generator when setting up the library. Pass application dependencies through its fields.
-- Use `DefaultPathGenerator { prefix: "media".into() }` for a shared prefix without a custom generator.
-- Changing the generator does not move existing files. Their saved paths remain in use.
-- PHP-table models derive paths from the current strategy instead of persisting them. Originals have no UUID subdirectory and conversions have no attempt UUID. Use the PHP application's prefix and custom generator on both sides; changing it requires moving the existing files. See [existing media tables](../installation-setup.md#existing-media-tables).
+Construct and register the generator when you set up the library. Pass any application dependencies through its fields.
 
-## Are you a visual learner?
+If you only want a shared prefix, you don't need a custom generator. Use `DefaultPathGenerator { prefix: "media".into() }` instead.
 
-- Watch [Custom paths](https://www.youtube.com/watch?v=hCXtDyGcPSo).
+Changing the generator does not move existing files. Their saved paths remain in use.
+
+PHP-table models work differently. They derive paths from the current strategy instead of persisting them. Originals have no UUID subdirectory and conversions have no attempt UUID. Use the PHP application's prefix and custom generator on both sides. Changing it requires moving the existing files. See [existing media tables](../installation-setup.md#existing-media-tables).

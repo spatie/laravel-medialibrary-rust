@@ -5,14 +5,15 @@ weight: 11
 
 ### Naming original and conversion files
 
-- Originals retain their input filename. Conversions use this format:
+By default, original files keep their input filename, and conversions are named like this:
 
 ```text
 {original-stem}-{conversion}.{extension}
 ```
 
-- Use `using_file_name` when adding a file, or `rename_media` to rename an existing original. Regenerate derivatives to adopt a new basename.
-- Implement `FileNamer` and register it with `library.file_namer(...)` to change naming policies:
+To pick a filename when you add a file, use `using_file_name`. To rename an existing original, use `rename_media`. Regenerate the derivatives if you want them to adopt the new basename.
+
+To change the naming policy, implement `FileNamer` and register it with `library.file_namer(...)`:
 
 ```rust
 use spatie_medialibrary::{FileNamer, Media};
@@ -26,16 +27,16 @@ impl FileNamer for ConversionNames {
 }
 ```
 
-- Override `original_file_name` for new originals and `download_file_name` for ZIP entries. Return a filename, not a directory. Generated names are validated before writing.
+You can also override `original_file_name` for new originals and `download_file_name` for ZIP entries. Return a filename, not a directory. Media Library validates generated names before writing.
 
 ### Naming responsive image files
 
-- Responsive files use this format:
+By default, responsive images are named in this format:
 
 ```text
 {original-stem}-{conversion}-{width}x{height}.jpg
 ```
 
-- Override `responsive_file_name(&self, media: &Media, conversion: &str, width: u32, height: u32)` to change these basenames. `conversion` is empty for original responsive images.
-- Use a [path generator](using-a-custom-directory-structure.md) to change their directory.
-- PHP-table models use `{stem}___{conversion}_{width}_{height}.{extension}`, with `media_library_original` for an empty conversion, retaining the base image's format. Override `php_responsive_file_name` to mirror a custom PHP namer, retaining the `___{conversion}_{width}_{height}` suffix PHP parses. PHP-layout `rename_media` renames originals and conversions together; responsive filenames remain in their stored metadata.
+To change these basenames, override `responsive_file_name(&self, media: &Media, conversion: &str, width: u32, height: u32)`. The `conversion` argument is empty for the responsive images of the original. To change their directory, use a [path generator](using-a-custom-directory-structure.md).
+
+Models on a PHP media table use the PHP format instead: `{stem}___{conversion}_{width}_{height}.{extension}`. The conversion is `media_library_original` when it is empty, and the file keeps the base image's format. To mirror a custom PHP namer, override `php_responsive_file_name`. Keep the `___{conversion}_{width}_{height}` suffix, because PHP parses it. On a PHP layout, `rename_media` renames the original and its conversions together. Responsive filenames stay as they are stored in the metadata.
