@@ -4658,9 +4658,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-image-optimizer"
-version = "1.0.1"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c62b00a15f76849979b9559b0c0b466f82528432b55b942c2c7a670f52f47459"
+checksum = "c8ca26c93b09b641928f2ba709ce013b293ee0200c177ee10dbbaf89751796f9"
 dependencies = [
  "file-format",
  "same-file",
@@ -4686,7 +4686,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-image",
- "spatie-image-optimizer 1.0.1",
+ "spatie-image-optimizer 1.0.3",
  "spatie-laravel-package-tools",
  "tempfile",
  "thiserror",
