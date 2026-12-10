@@ -5,7 +5,7 @@ weight: 11
 
 ### Naming original and conversion files
 
-By default, original files keep their input filename, and conversions are named like this:
+By default, original files keep their input filename without invisible Unicode characters, such as right-to-left overrides and zero-width spaces, as PHP removes them. Conversions are named like this:
 
 ```text
 {original-stem}-{conversion}.{extension}

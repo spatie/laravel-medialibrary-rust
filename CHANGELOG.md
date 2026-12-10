@@ -4,6 +4,8 @@ All notable changes to `spatie-laravel-medialibrary` will be documented in this 
 
 ## Unreleased
 
+- Remove invisible Unicode characters (`\p{C}`), such as right-to-left overrides and zero-width spaces, from the file names of new originals, as PHP's default sanitizer does. Before, `photo\u{202E}gpj.txt` was stored as is and displayed as `phototxt.jpg`.
+
 ## 0.1.8 - 2026-12-09
 
 - Support Laravel Rust 0.3 and require Package Tools 0.1.8 for its unified database migrations.

@@ -163,6 +163,37 @@ async fn saving_a_changed_owner_returns_invalid_input_without_modifying_media(
     Ok(())
 }
 
+// PHP: FileAdder::defaultSanitizer removes `\p{C}` from file names. Spaces and `#` stay,
+// because new originals otherwise keep their input file name.
+#[laravel::test(app = crate::application)]
+async fn invisible_characters_are_removed_from_new_file_names(
+    _app: Application,
+) -> laravel::Result<()> {
+    let _files = storage::fake("public")?;
+    let library = MediaLibrary::new();
+    let owner = ModelRef::new("article", 7);
+    for (input, stored) in [
+        ("photo\u{202E}gpj.txt", "photogpj.txt"),
+        ("in\u{200B}voice\u{FEFF}.txt", "invoice.txt"),
+        ("notes\u{7}.txt", "notes.txt"),
+        ("my notes #1.txt", "my notes #1.txt"),
+    ] {
+        let media = library
+            .add_media_from_string(&owner, "contents")
+            .using_file_name(input)
+            .to_media_collection("documents", None)
+            .await?;
+        assert_eq!(media.file_name, stored);
+        assert!(
+            media.original_path.ends_with(&format!("/{stored}")),
+            "{}",
+            media.original_path
+        );
+        assert_eq!(library.find(media.id).await?.file_name, stored);
+    }
+    Ok(())
+}
+
 // PHP: InteractsWithMedia fallback accessors; conversion-specific fallback, then default,
 // and original while the requested conversion hasn't been generated.
 #[laravel::test(app = crate::application)]

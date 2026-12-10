@@ -69,7 +69,8 @@ impl<'a> FileAdder<'a> {
         disk: Option<&str>,
     ) -> Result<Media> {
         let library = self.library;
-        self.file_name = library.file_namer.original_file_name(&self.file_name);
+        let file_name = crate::storage::strip_invisible_characters(&self.file_name);
+        self.file_name = library.file_namer.original_file_name(&file_name);
         validate_file_name(&self.file_name)?;
         library.validate_extension(&self.file_name)?;
         let size = self.input.len()?;

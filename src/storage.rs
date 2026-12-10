@@ -188,6 +188,15 @@ pub(crate) fn validate_path(path: &str) -> Result<()> {
     Ok(())
 }
 
+/// Removes invisible Unicode characters (category `C`), as PHP's default sanitizer does.
+/// A right-to-left override would otherwise let `photo\u{202E}gpj.txt` display as `phototxt.jpg`.
+pub(crate) fn strip_invisible_characters(name: &str) -> std::borrow::Cow<'_, str> {
+    static INVISIBLE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\p{C}+").expect("the pattern is a valid regular expression")
+    });
+    INVISIBLE.replace_all(name, "")
+}
+
 pub(crate) fn validate_file_name(name: &str) -> Result<()> {
     validate_path(name)?;
     if name.contains('/') {
