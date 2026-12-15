@@ -2,6 +2,10 @@
 
 All notable changes to `spatie-laravel-medialibrary` will be documented in this file.
 
+## 0.1.10 - 2026-12-15
+
+- Update the bundled executable's locked ecdsa dependency to 0.17.1 to address RUSTSEC-2026-0675.
+
 ## 0.1.9 - 2026-12-14
 
 - Remove invisible Unicode characters (`\p{C}`), such as right-to-left overrides and zero-width spaces, from the file names of new originals, as PHP's default sanitizer does. Before, `photo\u{202E}gpj.txt` was stored as is and displayed as `phototxt.jpg`.
