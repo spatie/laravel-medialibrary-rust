@@ -27,9 +27,17 @@ impl MediaLibrary {
         conversions.into_values().collect()
     }
 
-    pub(super) async fn schedule(&self, media: &Media, responsive: bool) -> Result<()> {
+    pub(super) async fn schedule(
+        &self,
+        media: &Media,
+        responsive: bool,
+        copied: &BTreeSet<String>,
+    ) -> Result<()> {
         for conversion in self.conversions_for(media) {
             conversion.validate()?;
+            if copied.contains(&conversion.name) {
+                continue;
+            }
             let scheduling = match conversion.scheduling {
                 Scheduling::Default if self.config.queue_conversions_by_default => {
                     Scheduling::Queued

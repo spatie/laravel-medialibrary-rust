@@ -25,6 +25,7 @@ use std::{
 };
 
 mod conversions;
+mod copy;
 mod file_adder;
 mod ingestion;
 mod maintenance;
@@ -321,6 +322,7 @@ pub struct FileAdder<'a> {
     source: Option<PathBuf>,
     disk_source: Option<(String, String)>,
     preserve: bool,
+    copy_conversions_from: Option<Media>,
     conversions_disk: Option<String>,
     responsive: bool,
     order: Option<i64>,

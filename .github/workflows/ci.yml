@@ -70,7 +70,7 @@ jobs:
             if curl --silent --fail http://127.0.0.1:5000 > /dev/null; then break; fi
             sleep 1
           done
-          MEDIA_S3_ENDPOINT=http://127.0.0.1:5000 cargo test --locked --all-features --test s3_visibility -- --ignored --nocapture
+          MEDIA_S3_ENDPOINT=http://127.0.0.1:5000 cargo test --locked --all-features --test s3_visibility --test copy_with_conversions -- --ignored --nocapture
       - run: cargo test --locked --doc --all-features
       - run: cargo doc --locked --no-deps --all-features --features laravel/database-sqlite
       - name: Check documentation

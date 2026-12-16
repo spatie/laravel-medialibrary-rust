@@ -693,6 +693,70 @@ async fn media_with_empty_php_json_columns_can_be_copied_like_php() -> laravel::
 }
 
 #[laravel::test]
+async fn copies_php_conversions_with_legacy_disks_and_cleans_up_renamed_responsive_copies()
+-> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    copy_fixture(Path::new("tests/fixtures/php-media"), root.path())?;
+    let mut library = library();
+    library.config.conversions_disk = None;
+    library.register_collection(
+        "article",
+        Collection::new("photos").with_responsive_images(),
+    );
+    let app = app(root.path(), library.clone());
+    app.scope(async || {
+        let owner = ModelRef::new("article", 7_i64);
+        let source = library
+            .add_media_from_bytes(&owner, "photo.png", support::image())
+            .to_media_collection("photos", None)
+            .await?;
+        let path = source.generated_conversions["thumb"].clone();
+        laravel::storage::disk("public")?
+            .put(&path, b"prebuilt conversion".to_vec())
+            .await?;
+        let id = source.id;
+        for legacy in [None, Some("")] {
+            db::query!("UPDATE media SET conversions_disk = {legacy} WHERE id = {id}")
+                .statement()
+                .await?;
+            let copy = library
+                .copy_with_conversions(source.id, &owner, "photos", None, Some("renamed.png"))
+                .await?;
+            assert_eq!(copy.conversions_disk, "public");
+            assert_eq!(
+                library.download(&copy, "thumb").await?.bytes,
+                b"prebuilt conversion"
+            );
+            assert!(copy.generated_conversions["thumb"].ends_with("/renamed-thumb.png"));
+            assert!(
+                copy.responsive_images[""]
+                    .iter()
+                    .all(|image| image.path.contains("renamed___media_library_original_"))
+            );
+            assert!(copy.responsive_images[""].iter().all(|image| {
+                image
+                    .path
+                    .starts_with(&format!("{}/responsive-images/", copy.id))
+            }));
+            ExactFileRemover.remove(&copy).await?;
+            assert!(
+                laravel::storage::disk("public")?
+                    .exists(&source.original_path)
+                    .await?
+            );
+            assert!(library.responsive_images_exist(&source, "").await?);
+            assert_eq!(
+                laravel::storage::disk("public")?.get(&path).await?,
+                b"prebuilt conversion".as_slice()
+            );
+        }
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
 async fn nullable_php_columns_and_uuid_owner_keys_work_without_a_revision_column()
 -> laravel::Result<()> {
     let root = tempfile::tempdir()?;

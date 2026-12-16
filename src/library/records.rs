@@ -127,7 +127,7 @@ impl MediaLibrary {
                 return Err(Error::Conflict(media.id).into());
             }
             if existing.manipulations != next.manipulations {
-                self.schedule(&next, false).await?;
+                self.schedule(&next, false, &BTreeSet::new()).await?;
             }
             Ok(())
         })
@@ -219,6 +219,45 @@ impl MediaLibrary {
         self.copy_media_to(media, owner, collection, disk, false)
             .await
     }
+    /// Copy media with its generated conversions and eligible responsive images.
+    ///
+    /// Conversions match by name and output format. Callers must supply equivalent
+    /// definitions because changed dimensions, watermarks and other operations are not detected.
+    /// Missing or uncopyable groups are generated normally. Different derivative disks
+    /// regenerate everything. A new filename regenerates the original's responsive images.
+    pub async fn copy_with_conversions(
+        &self,
+        id: i64,
+        owner: &ModelRef,
+        collection: &str,
+        disk: Option<&str>,
+        file_name: Option<&str>,
+    ) -> Result<Media> {
+        let media = self.find(id).await?;
+        let mut adder = self.media_copy_adder(&media, owner).await?;
+        if let Some(file_name) = file_name {
+            adder = adder.using_file_name(file_name);
+        }
+        adder.copy_conversions_from = Some(media);
+        adder.to_media_collection(collection, disk).await
+    }
+
+    async fn media_copy_adder<'a>(
+        &'a self,
+        media: &Media,
+        owner: &ModelRef,
+    ) -> Result<FileAdder<'a>> {
+        let download = self.download(media, "").await?;
+        let mut adder = self
+            .add_media_from_bytes(owner, &media.file_name, download.bytes)
+            .using_name(&media.name)
+            .set_order(media.order_column)
+            .with_custom_properties(media.custom_properties.clone());
+        adder.manipulations = media.manipulations.clone();
+        adder.php_manipulations = media.attributes.get("_php_manipulations").cloned();
+        Ok(adder)
+    }
+
     async fn copy_media_to(
         &self,
         media: Media,
@@ -227,14 +266,7 @@ impl MediaLibrary {
         disk: Option<&str>,
         preserve_uuid: bool,
     ) -> Result<Media> {
-        let download = self.download(&media, "").await?;
-        let mut adder = self
-            .add_media_from_bytes(owner, &media.file_name, download.bytes)
-            .using_name(media.name)
-            .set_order(media.order_column)
-            .with_custom_properties(media.custom_properties);
-        adder.manipulations = media.manipulations;
-        adder.php_manipulations = media.attributes.get("_php_manipulations").cloned();
+        let mut adder = self.media_copy_adder(&media, owner).await?;
         if preserve_uuid && !self.repository.uses_php_paths() {
             adder.uuid = Some(media.uuid);
         }

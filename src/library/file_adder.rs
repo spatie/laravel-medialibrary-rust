@@ -19,6 +19,7 @@ impl<'a> FileAdder<'a> {
             source: None,
             disk_source: None,
             preserve: false,
+            copy_conversions_from: None,
             conversions_disk: None,
             responsive: false,
             order: None,
@@ -204,11 +205,23 @@ impl<'a> FileAdder<'a> {
             library
                 .apply_visibility(&media.disk, &media.original_path)
                 .await?;
+            let responsive = self.responsive || options.responsive;
+            let copied = if let Some(source) = &self.copy_conversions_from {
+                library
+                    .copy_derivatives(source, &mut media, responsive)
+                    .await?
+            } else {
+                BTreeSet::new()
+            };
             if library.repository.update(&media, 0).await? != 1 {
                 return Err(Error::Conflict(media.id).into());
             }
             library
-                .schedule(&media, self.responsive || options.responsive)
+                .schedule(
+                    &media,
+                    responsive && !media.responsive_images.contains_key(""),
+                    &copied,
+                )
                 .await?;
             if let Some(maximum) = options.keep_latest {
                 let remove = existing
@@ -241,9 +254,7 @@ impl<'a> FileAdder<'a> {
             // AfterCommitError means the row is durable; never delete its original.
             if !media.original_path.is_empty() && library.repository.find(media.id).await?.is_none()
             {
-                storage::disk(&media.disk)?
-                    .delete(&media.original_path)
-                    .await?;
+                ExactFileRemover.remove(&media).await?;
             }
             return Err(error.into());
         }
