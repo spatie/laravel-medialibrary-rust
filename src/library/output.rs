@@ -231,6 +231,93 @@ impl MediaLibrary {
         }
         Ok(entries.join(", "))
     }
+
+    /// Sign every responsive image for the original (`""`) or a named conversion.
+    /// `expires_at` is a Unix timestamp in seconds. `None` uses the configured lifetime.
+    /// Signing options are passed unchanged to the URL generator's responsive signer.
+    ///
+    /// Returns an error if signing fails, the expiry overflows, or options are supplied
+    /// without a custom signer. Native disk signing does not accept options.
+    pub async fn get_responsive_image_temporary_urls(
+        &self,
+        media: &Media,
+        conversion: &str,
+        expires_at: Option<u64>,
+        options: &[(&str, &str)],
+    ) -> Result<Vec<String>> {
+        let expires_at = match expires_at {
+            Some(expiry) => expiry,
+            None => self
+                .config
+                .temporary_url_default_lifetime
+                .checked_mul(60)
+                .and_then(|seconds| now().checked_add(seconds))
+                .ok_or_else(|| Error::Invalid("expiry overflow".into()))?,
+        };
+        let mut urls = Vec::new();
+        for image in media
+            .responsive_images
+            .get(conversion)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(signed) = self.url_generator.as_ref().and_then(|generator| {
+                generator.responsive_image_temporary_url(
+                    &media.conversions_disk,
+                    &image.path,
+                    expires_at,
+                    options,
+                )
+            }) {
+                urls.push(signed?);
+            } else {
+                if !options.is_empty() {
+                    return Err(Error::Invalid(
+                        "temporary URL options require a responsive image signer".into(),
+                    ));
+                }
+                let seconds = i64::try_from(expires_at)
+                    .map_err(|_| Error::Invalid("expiry overflow".into()))?;
+                let expires = laravel::time::Timestamp::from_second(seconds)
+                    .map_err(|_| Error::Invalid("expiry overflow".into()))?;
+                urls.push(
+                    storage::disk(&media.conversions_disk)?
+                        .temporary_url(&image.path, expires)
+                        .await?,
+                );
+            }
+        }
+        Ok(urls)
+    }
+
+    /// Build a width-descriptor srcset using temporary URLs for every responsive image.
+    /// Accepts the same expiration and signing options as
+    /// [`Self::get_responsive_image_temporary_urls`], and returns the same signing errors.
+    /// Public srcsets and automatic image rendering remain unchanged.
+    pub async fn get_temporary_srcset(
+        &self,
+        media: &Media,
+        conversion: &str,
+        expires_at: Option<u64>,
+        options: &[(&str, &str)],
+    ) -> Result<String> {
+        let urls = self
+            .get_responsive_image_temporary_urls(media, conversion, expires_at, options)
+            .await?;
+        Ok(urls
+            .into_iter()
+            .zip(
+                media
+                    .responsive_images
+                    .get(conversion)
+                    .into_iter()
+                    .flatten(),
+            )
+            .map(|(url, image)| format!("{url} {}w", image.width))
+            .collect::<Vec<_>>()
+            .join(", "))
+    }
+
     pub async fn img(
         &self,
         media: &Media,

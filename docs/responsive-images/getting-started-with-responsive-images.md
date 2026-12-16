@@ -99,3 +99,41 @@ let greyscale = Conversion::new("my-conversion")
 ```
 
 To display those variants, pass `"my-conversion"` to `img` or `srcset`. Both are async. The variants are resized from the converted image and encoded as JPEG at the default quality. With `use_php_media_model`, they keep the converted image's format instead. Unlike the PHP package, the conversion's `quality` doesn't apply to them.
+
+### Responsive images on a private disk
+
+The `srcset` rendered above uses public URLs. If your media lives on a private disk, such as a private S3 bucket, those URLs won't load. Use `get_temporary_srcset` instead, which signs every responsive image URL:
+
+```rust
+let expires_at = laravel::now().timestamp().as_second() as u64 + 5 * 60;
+let src = library.get_temporary_url(&media, "", expires_at).await?;
+let srcset = library.get_temporary_srcset(&media, "", None, &[]).await?;
+```
+
+Use these values in your template's `src` and `srcset` attributes, with `sizes="(max-width: 800px) 100vw, 800px"` and the media's name as `alt`. Escape attribute values in your template language. `img` still renders public URLs.
+
+For a conversion, pass its name:
+
+```rust
+let expires_at = laravel::now().timestamp().as_second() as u64 + 5 * 60;
+let src = library.get_temporary_url(&media, "thumb", expires_at).await?;
+let srcset = library.get_temporary_srcset(&media, "thumb", None, &[]).await?;
+```
+
+Both responsive-image methods accept an expiration as a Unix timestamp in seconds and signing options as name and value pairs. When you pass `None` for the expiration, `library.config.temporary_url_default_lifetime` is used. It defaults to five minutes and can also be set with `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME`:
+
+```rust
+let expires_at = laravel::now().timestamp().as_second() as u64 + 30 * 60;
+let srcset = library.get_temporary_srcset(&media, "thumb", Some(expires_at), &[]).await?;
+```
+
+If you only need the signed URLs, use `get_responsive_image_temporary_urls`:
+
+```rust
+let expires_at = laravel::now().timestamp().as_second() as u64 + 30 * 60;
+let urls = library.get_responsive_image_temporary_urls(&media, "thumb", Some(expires_at), &[]).await?;
+```
+
+The URLs are signed on the disk the responsive images are stored on, so this also works when [conversions are stored on a separate disk](../advanced-usage/working-with-multiple-filesystems.md). The disk has to support temporary URLs, like S3 or a local disk with a mount. Each URL uses the file's saved storage path, even if you have since changed your path generator. A conversion without responsive images returns an empty list or an empty srcset.
+
+A [custom URL generator](../advanced-usage/generating-custom-urls.md) can supply a responsive-image signer. When present, that signer takes precedence over the disk and receives the expiration and options unchanged. Otherwise, signing falls back to the storage disk. Laravel Rust's native disk signer has no options argument, so pass `&[]` for native signing. Nonempty options require a custom responsive-image signer and return an error without one. Options are never silently ignored.

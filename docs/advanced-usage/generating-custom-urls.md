@@ -31,3 +31,7 @@ The `version` argument is only set when `version_urls` is enabled in the config.
 Then register your generator with `library.url_generator(Routes)`.
 
 For expiring links, also implement `temporary_url`. `get_temporary_url` calls it when a generator is registered. The default implementation returns an error.
+
+For [temporary responsive image URLs](../responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk), implement `responsive_image_temporary_url`. It receives the responsive image's disk, saved storage path, expiration as Unix seconds, and signing options as `&[(&str, &str)]`. Return `Some(Ok(url))` for a signed URL or `Some(Err(error))` if signing fails. Either result takes precedence over disk signing, independently of `temporary_url`.
+
+The default returns `None`, which lets the storage disk sign the URL. Laravel Rust's native disk signer doesn't accept options, so that fallback requires an empty options slice. A signer receives nonempty options unchanged, such as `&[("ResponseContentType", "image/jpeg")]`. Media Library never appends options to an already signed URL.

@@ -15,6 +15,13 @@ pub struct Config {
     pub responsive_images_scheduling: Scheduling,
     pub version_urls: bool,
     pub tiny_placeholders: bool,
+    /// Default lifetime of temporary responsive image URLs, in minutes.
+    #[serde(default = "default_temporary_url_lifetime")]
+    pub temporary_url_default_lifetime: u64,
+}
+
+fn default_temporary_url_lifetime() -> u64 {
+    5
 }
 
 impl Default for Config {
@@ -37,6 +44,7 @@ impl Default for Config {
             responsive_images_scheduling: Scheduling::Queued,
             version_urls: false,
             tiny_placeholders: true,
+            temporary_url_default_lifetime: default_temporary_url_lifetime(),
         }
     }
 }
@@ -59,6 +67,9 @@ impl Config {
         config.tiny_placeholders = env
             .get("MEDIA_TINY_PLACEHOLDERS")
             .unwrap_or(config.tiny_placeholders);
+        config.temporary_url_default_lifetime = env
+            .get("MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME")
+            .unwrap_or(config.temporary_url_default_lifetime);
         config
     }
 }

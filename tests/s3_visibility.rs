@@ -112,6 +112,40 @@ async fn public_acl_uploads_are_anonymously_readable_and_unselected_disks_stay_p
                 assert_eq!(response.status(), 200, "{path}");
                 assert!(!response.bytes().await?.is_empty());
             }
+
+            let responsive = library
+                .add_media_from_bytes(&owner, "private.png", support::image())
+                .with_responsive_images()
+                .to_media_collection("private", Some("private-s3"))
+                .await?;
+            library
+                .generate_responsive_images(responsive.id, "thumb")
+                .await?;
+            let responsive = library.find(responsive.id).await?;
+            for conversion in ["", "thumb"] {
+                let urls = library
+                    .get_responsive_image_temporary_urls(&responsive, conversion, None, &[])
+                    .await?;
+                assert!(!urls.is_empty());
+                assert_eq!(urls.len(), responsive.responsive_images[conversion].len());
+                for (url, image) in urls.iter().zip(&responsive.responsive_images[conversion]) {
+                    let disk = storage::disk("private-s3")?;
+                    assert_eq!(
+                        http.get(disk.url(&image.path).await?)
+                            .send()
+                            .await?
+                            .status(),
+                        403
+                    );
+                    let response = http.get(url).send().await?;
+                    assert_eq!(response.status(), 200);
+                    assert_eq!(response.bytes().await?, disk.get(&image.path).await?);
+                    paths.push(image.path.clone());
+                }
+            }
+            paths.push(responsive.original_path);
+            paths.extend(responsive.generated_conversions.into_values());
+
             let renamed = library.rename_media(media.id, "renamed.png").await?;
             assert_eq!(
                 http.get(library.get_url(&renamed, "").await?)

@@ -28,6 +28,8 @@ An empty string selects the original file. Pass a conversion name to get the loc
 
 If you need a temporary URL, use `get_temporary_url(...).await`. The final argument is the expiry time as a Unix timestamp. This only works on disks that support signed URLs. When the disk can't sign URLs, you get an error.
 
+For responsive images on a private disk, use [`get_temporary_srcset`](../responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk).
+
 ## Loading media for many owners
 
 To load one collection for many owners, such as the rows of a listing, use `get_media_for_owners`. It runs one query per owner type. Results follow the owners' order, and owners without media get an empty list:

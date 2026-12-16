@@ -76,6 +76,7 @@ These variables are available:
 - `QUEUE_CONVERSIONS_BY_DEFAULT` defaults to `true`. Explicit `queued()` and `non_queued()` definitions take precedence.
 - `MEDIA_VERSION_URLS` defaults to `false`.
 - `MEDIA_TINY_PLACEHOLDERS` defaults to `true`.
+- `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME` sets the lifetime of temporary responsive image URLs in minutes. It defaults to `5`.
 
 You can override the environment defaults in your application configuration:
 

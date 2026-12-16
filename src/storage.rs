@@ -172,6 +172,19 @@ pub trait UrlGenerator: Send + Sync {
             "temporary URLs require a signing adapter".into(),
         ))
     }
+
+    /// Sign a responsive image's saved storage path, with an expiry in Unix seconds.
+    /// Return `None` to use the storage disk. A supplied result, including an error,
+    /// always takes precedence over disk signing.
+    fn responsive_image_temporary_url(
+        &self,
+        _disk: &str,
+        _path: &str,
+        _expires_at: u64,
+        _options: &[(&str, &str)],
+    ) -> Option<Result<String>> {
+        None
+    }
 }
 
 pub(crate) fn validate_path(path: &str) -> Result<()> {
