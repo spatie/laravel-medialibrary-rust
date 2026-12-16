@@ -4498,7 +4498,7 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-medialibrary"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "aws-sdk-s3",
  "base64 0.23.1",

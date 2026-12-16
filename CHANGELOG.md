@@ -2,6 +2,10 @@
 
 All notable changes to `spatie-laravel-medialibrary` will be documented in this file.
 
+## 0.1.11 - 2026-12-16
+
+- Update spatie-image to 1.0.1. Nested `Error::ImageProcessing` errors now expose typed image validation variants, such as `InvalidQuality`, instead of `InvalidArgument`.
+
 ## 0.1.10 - 2026-12-15
 
 - Update the bundled executable's locked ecdsa dependency to 0.17.1 to address RUSTSEC-2026-0675.
