@@ -5,6 +5,8 @@ All notable changes to `spatie-laravel-medialibrary` will be documented in this 
 ## 0.1.11 - 2026-12-16
 
 - Update spatie-image to 1.0.1. Nested `Error::ImageProcessing` errors now expose typed image validation variants, such as `InvalidQuality`, instead of `InvalidArgument`.
+- Add temporary signed URLs for responsive images with `get_temporary_srcset`, including configurable expiry and a custom URL generator hook. See [#43](https://github.com/spatie/laravel-medialibrary-rust/pull/43).
+- Add `copy_with_conversions` to reuse existing conversions and eligible responsive images without processing them again. Missing or incompatible conversions regenerate normally, and ordinary copying stays unchanged. See [#44](https://github.com/spatie/laravel-medialibrary-rust/pull/44).
 
 ## 0.1.10 - 2026-12-15
 
