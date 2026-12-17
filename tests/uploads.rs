@@ -5,6 +5,37 @@ use laravel::{db, model::create, storage};
 use serde_json::json;
 use spatie_medialibrary::{uploads::*, *};
 
+#[test]
+fn upload_futures_stay_small_for_nested_transactions() -> laravel::Result<()> {
+    fn future_size<F: std::future::Future>(_: impl FnOnce() -> F) -> usize {
+        std::mem::size_of::<F>()
+    }
+
+    let uploads = TemporaryUploads::<TemporaryUpload>::new(MediaLibrary::new())?;
+    let owner = ModelRef::new("article", 1_i64);
+    let rules = UploadRules::default();
+    let sizes = [
+        (
+            "create",
+            future_size(|| uploads.create("session", "photo.png", &b""[..], "Photo")),
+        ),
+        (
+            "attach",
+            future_size(|| uploads.attach("session", &owner, "photos", &[], true, &rules)),
+        ),
+        (
+            "discard",
+            future_size(|| uploads.discard("session", uuid::Uuid::nil())),
+        ),
+        ("prune", future_size(|| uploads.prune())),
+    ];
+    assert!(
+        sizes.iter().all(|(_, bytes)| *bytes < 16 * 1024),
+        "{sizes:?}"
+    );
+    Ok(())
+}
+
 #[laravel::test]
 async fn public_upload_handlers_support_application_routes_and_url_generation()
 -> laravel::Result<()> {

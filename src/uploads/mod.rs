@@ -79,7 +79,8 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
             self.rules.validate_dimensions(width, height)?;
             std::io::Seek::rewind(&mut input)?;
         }
-        let media = db::transaction(async |_| {
+        // Keep nested transaction state out of the caller's async stack frame.
+        let media = Box::pin(db::transaction(async |_| {
             let create: laravel::model::CreateBuilder<M> = M::upload_query().create().into();
             let row = create
                 .set(M::SESSION, session.to_owned())
@@ -111,7 +112,7 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
                 );
             }
             Ok(media)
-        })
+        }))
         .await?;
         self.library.find(media.id).await
     }
@@ -139,12 +140,12 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
     }
 
     pub async fn discard(&self, session: &str, uuid: Uuid) -> Result<()> {
-        db::transaction(async |_| {
+        Box::pin(db::transaction(async |_| {
             let (row, media) = self.pending(session, uuid).await?;
             self.consume(&row).await?;
             self.library.delete_media(media.id).await?;
             Ok(())
-        })
+        }))
         .await?;
         Ok(())
     }
@@ -180,7 +181,7 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
                 "items require distinct UUIDs and object properties".into(),
             ));
         }
-        db::transaction(async |_| {
+        Box::pin(db::transaction(async |_| {
             let existing = self.library.get_media(owner, collection).await?;
             let mut resolved = Vec::new();
             for item in items {
@@ -229,7 +230,7 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
             }
             attached.sort_by_key(|media| (media.order_column, media.id));
             Ok(attached)
-        })
+        }))
         .await
         .map_err(Into::into)
     }
@@ -247,13 +248,13 @@ impl<M: TemporaryUploadModel> TemporaryUploads<M> {
                 return Ok(count);
             }
             for row in rows {
-                db::transaction(async |_| {
+                Box::pin(db::transaction(async |_| {
                     self.consume(&row).await?;
                     self.library
                         .delete_owner(&ModelRef::from_model(&row)?, false)
                         .await?;
                     Ok(())
-                })
+                }))
                 .await?;
                 count += 1;
             }

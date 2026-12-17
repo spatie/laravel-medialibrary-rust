@@ -2,6 +2,13 @@
 
 All notable changes to `spatie-laravel-medialibrary` will be documented in this file.
 
+## 0.1.12 - 2026-12-17
+
+- Support Laravel Rust 0.4 migrations through Package Tools 0.1.9 while retaining Laravel Rust 0.3 support.
+- Heap-allocate temporary-upload transaction futures to avoid overflowing standard thread stacks on Laravel Rust 0.4.
+- Upgrade remote downloads to reqwest 0.13 and refresh dependencies.
+- Test Laravel Rust 0.3, 0.4, and the latest release. Thanks to Mohamed Elkmeshi (@MElkmeshi) for #46.
+
 ## 0.1.11 - 2026-12-16
 
 - Update spatie-image to 1.0.1. Nested `Error::ImageProcessing` errors now expose typed image validation variants, such as `InvalidQuality`, instead of `InvalidArgument`.
