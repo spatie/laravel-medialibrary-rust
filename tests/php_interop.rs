@@ -5,7 +5,10 @@ mod support;
 use laravel::{
     Application,
     config::{database::ConnectionConfig, filesystems::LocalDisk},
+    container::Inject,
     db,
+    event::Event,
+    foundation::ApplicationBuilder,
     model::{Column, Draft, Hooks, model},
     time::Timestamp,
 };
@@ -104,6 +107,10 @@ fn copy_fixture(source: &Path, destination: &Path) -> std::io::Result<()> {
 }
 
 fn app(root: &Path, library: MediaLibrary) -> Application {
+    configure(root, library).create()
+}
+
+fn configure(root: &Path, library: MediaLibrary) -> ApplicationBuilder {
     let root = root.to_owned();
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -135,7 +142,6 @@ fn app(root: &Path, library: MediaLibrary) -> Application {
         .with_services(move |services| {
             services.instance(library);
         })
-        .create()
 }
 
 fn encoded(format: image::ImageFormat) -> Vec<u8> {
@@ -819,6 +825,208 @@ async fn php_model_hooks_extra_columns_and_prefixed_paths_remain_overridable() -
         );
         assert_eq!(library.download(&media, "").await?.bytes, support::image());
         assert!(library.conversion_exists(&media, "thumb").await?);
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+/// An application in which someone writes the media while its `thumb` conversion runs, after the
+/// conversion read the row, as another worker or request would. The media's `during_thumb` custom
+/// property says what they do.
+fn app_with_a_write_during_the_thumb_conversion(root: &Path, library: MediaLibrary) -> Application {
+    configure(root, library)
+        .with_events(|events, _| {
+            events.listen_at_dispatch(
+                async |event: Event<ConversionWillStart>, library: Inject<MediaLibrary>| {
+                    let media = &event.media;
+                    if event.conversion.name != "thumb" {
+                        return Ok(());
+                    }
+                    match media
+                        .get_custom_property("during_thumb")
+                        .and_then(Value::as_str)
+                    {
+                        Some("stored") => {
+                            library.perform_conversion(media.id, &stored()).await?;
+                        }
+                        Some("reorder") => {
+                            library.set_new_order(&media.owner, &[media.id], 7).await?;
+                            let mut media = library.find(media.id).await?;
+                            media.name = "Renamed by a reorder".into();
+                            media.custom_properties = json!({"caption": "Kept"});
+                            library.save(&mut media).await?;
+                        }
+                        Some("rename") if media.file_name == "source.png" => {
+                            library.rename_media(media.id, "renamed.png").await?;
+                        }
+                        Some("manipulate")
+                            if media.attributes["_php_manipulations"]
+                                .get("thumb")
+                                .is_none() =>
+                        {
+                            let id = media.id;
+                            let manipulations = json!({"thumb": {"greyscale": []}}).to_string();
+                            db::query!(
+                                "UPDATE media SET manipulations = {manipulations} WHERE id = {id}"
+                            )
+                            .statement()
+                            .await?;
+                        }
+                        Some("delete") => {
+                            library.delete_media(media.id).await?;
+                        }
+                        _ => {}
+                    }
+                    Ok::<_, laravel::Error>(())
+                },
+            );
+        })
+        .create()
+}
+
+fn thumb() -> Conversion {
+    Conversion::new("thumb")
+        .width(24)
+        .format(OutputFormat::Png)
+        .non_queued()
+        .non_optimized()
+}
+
+fn stored() -> Conversion {
+    Conversion::new("stored")
+        .width(30)
+        .format(OutputFormat::Png)
+        .non_queued()
+        .non_optimized()
+}
+
+/// Run `thumb` on the PHP fixture's media, without any conversion yet, while someone does
+/// `during_thumb`.
+async fn convert_thumb_during(
+    during_thumb: &str,
+    root: &Path,
+) -> laravel::Result<(MediaLibrary, Application)> {
+    copy_fixture(Path::new("tests/fixtures/php-media"), root)?;
+    std::fs::remove_dir_all(root.join("derivatives/1/conversions"))?;
+    let library = library();
+    let app = app_with_a_write_during_the_thumb_conversion(root, library.clone());
+    support::migrate(&app).await;
+    app.scope(async || {
+        let properties = json!({"during_thumb": during_thumb}).to_string();
+        db::query!("UPDATE media SET generated_conversions = '[]', custom_properties = {properties} WHERE id = 1")
+            .statement()
+        .await?;
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok((library, app))
+}
+
+#[laravel::test]
+async fn two_conversions_of_one_php_media_at_once_keep_both() -> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let (library, app) = convert_thumb_during("stored", root.path()).await?;
+    app.scope(async || {
+        library.perform_conversion(1, &thumb()).await?;
+        let media = library.find(1).await?;
+        assert!(
+            media.has_generated_conversion("thumb"),
+            "{:?}",
+            media.generated_conversions
+        );
+        assert!(
+            media.has_generated_conversion("stored"),
+            "{:?}",
+            media.generated_conversions
+        );
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_php_media_reordered_and_edited_during_a_conversion_keeps_the_changes()
+-> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let (library, app) = convert_thumb_during("reorder", root.path()).await?;
+    app.scope(async || {
+        library.perform_conversion(1, &thumb()).await?;
+        let media = library.find(1).await?;
+        assert_eq!(media.order_column, 7);
+        assert_eq!(media.name, "Renamed by a reorder");
+        assert_eq!(media.custom_properties, json!({"caption": "Kept"}));
+        assert!(media.has_generated_conversion("thumb"));
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_php_media_renamed_during_a_conversion_is_converted_again_on_retry() -> laravel::Result<()>
+{
+    let root = tempfile::tempdir()?;
+    let (library, app) = convert_thumb_during("rename", root.path()).await?;
+    app.scope(async || {
+        let stale = library.perform_conversion(1, &thumb()).await;
+        assert!(matches!(stale, Err(Error::Conflict(1))), "{stale:?}");
+        let media = library.find(1).await?;
+        assert_eq!(media.file_name, "renamed.png");
+        assert!(!media.has_generated_conversion("thumb"));
+        assert!(
+            !root
+                .path()
+                .join("derivatives/1/conversions/source-thumb.png")
+                .exists()
+        );
+
+        library.perform_conversion(1, &thumb()).await?;
+        let media = library.find(1).await?;
+        assert!(media.has_generated_conversion("thumb"));
+        assert!(
+            root.path()
+                .join("derivatives/1/conversions/renamed-thumb.png")
+                .exists()
+        );
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_conversion_of_a_php_media_given_new_manipulations_meanwhile_is_converted_again()
+-> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let (library, app) = convert_thumb_during("manipulate", root.path()).await?;
+    app.scope(async || {
+        let stale = library.perform_conversion(1, &thumb()).await;
+        assert!(matches!(stale, Err(Error::Conflict(1))), "{stale:?}");
+        assert!(!library.find(1).await?.has_generated_conversion("thumb"));
+
+        library.perform_conversion(1, &thumb()).await?;
+        assert!(library.find(1).await?.has_generated_conversion("thumb"));
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_conversion_of_a_php_media_deleted_meanwhile_leaves_no_file() -> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let (library, app) = convert_thumb_during("delete", root.path()).await?;
+    app.scope(async || {
+        library.perform_conversion(1, &thumb()).await?;
+        assert!(matches!(library.find(1).await, Err(Error::NotFound(1))));
+        assert!(
+            !root
+                .path()
+                .join("derivatives/1/conversions/source-thumb.png")
+                .exists()
+        );
         Ok::<_, laravel::Error>(())
     })
     .await?;

@@ -25,7 +25,7 @@ The regression tests use the framework's testing tools:
 
 Refreshed in-memory fixtures use `for_testing("./")`. This avoids a bug in framework 0.1.0 where absolute Windows paths don't survive a URL round trip. File-backed tests use absolute temporary paths and real workers.
 
-The tests cover owners and deletion hooks, persistence across restarts, conversion output, cleanup, rollback, typed errors, events, revision conflicts, rename rollback, collections, ordering, ZIP contents, responsive variants and scoped cleanup.
+The tests cover owners and deletion hooks, persistence across restarts, conversion output, cleanup, rollback, typed errors, events, revision conflicts, writes made during a conversion, rename rollback, collections, ordering, ZIP contents, responsive variants and scoped cleanup.
 
 The raster tests check fit geometry, transparent canvases, operation order, JPEG transparency and quality boundaries. The native tests check animation frames, timing and loop counts.
 

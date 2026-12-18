@@ -2,6 +2,13 @@
 
 All notable changes to `spatie-laravel-medialibrary` will be documented in this file.
 
+## Unreleased
+
+- A conversion or responsive images generation applies its result to the media row as it is when it ends, read again with a row lock, instead of writing back the row it read before the image work. On the PHP layout, two conversions of one media on different workers keep both flags, and a reorder, name or custom properties changed during a conversion stay. On the native layout, these no longer fail with `Error::Conflict`.
+- A conversion of media renamed or given new manipulations meanwhile writes nothing and fails with `Error::Conflict`, so its retry converts the media as it is now. A conversion of media deleted meanwhile removes its file and ends without an error.
+- `set_new_order` and `save` read each media with the same row lock.
+- Add `Repository::find_for_update`. It defaults to `find`, so custom repositories keep working, without the row lock. The built-in repositories lock through your `media_query`: on PostgreSQL, it can't use `DISTINCT`, aggregates or an outer join.
+
 ## 0.1.12 - 2026-12-17
 
 - Support Laravel Rust 0.4 migrations through Package Tools 0.1.9 while retaining Laravel Rust 0.3 support.

@@ -128,7 +128,7 @@ impl MediaLibrary {
 
     pub async fn perform_conversion(&self, id: i64, conversion: &Conversion) -> Result<()> {
         conversion.validate()?;
-        let mut media = self.find(id).await?;
+        let media = self.find(id).await?;
         if !self.processor.supports(&media.mime_type) {
             return Ok(());
         }
@@ -211,31 +211,64 @@ impl MediaLibrary {
             .await?;
         self.apply_visibility(&media.conversions_disk, &path)
             .await?;
-        let previous = media
-            .generated_conversions
-            .insert(conversion.name.clone(), path.clone());
-        let mut next = media.clone();
-        let mut obsolete: Vec<_> = previous
-            .into_iter()
-            .filter(|previous| previous != &path)
-            .collect();
-        if !conversion.responsive {
-            obsolete.extend(
-                next.responsive_images
-                    .remove(&conversion.name)
-                    .into_iter()
-                    .flatten()
-                    .map(|image| image.path),
-            );
-            next.placeholders.remove(&conversion.name);
-        }
-        next.revision += 1;
-        next.updated_at = now().max(media.updated_at.saturating_add(1));
-        if self.repository.update(&next, media.revision).await? != 1 {
-            return Err(Error::Conflict(id));
-        }
-        self.delete_derivatives_after_commit(&media.conversions_disk, obsolete)
-            .await?;
+        // Another conversion or a reorder may have written the row during the image work: apply
+        // this conversion to the row as it is now, locked, rather than to the row read above.
+        let written = Box::pin(db::transaction(async |_| {
+            let Some(mut next) = self.find_for_update(id).await? else {
+                return Ok(Written::Deleted);
+            };
+            // A rename or new manipulations since the read make this result stale: write
+            // nothing, so the retry converts the row as it is now.
+            if !same_source(&next, &media) {
+                return Ok(Written::Stale {
+                    discard: self.owns_stale_output(&next, &media),
+                });
+            }
+            let mut obsolete: Vec<_> = next
+                .generated_conversions
+                .insert(conversion.name.clone(), path.clone())
+                .into_iter()
+                .filter(|previous| previous != &path)
+                .collect();
+            if !conversion.responsive {
+                obsolete.extend(
+                    next.responsive_images
+                        .remove(&conversion.name)
+                        .into_iter()
+                        .flatten()
+                        .map(|image| image.path),
+                );
+                next.placeholders.remove(&conversion.name);
+            }
+            let revision = next.revision;
+            next.revision += 1;
+            next.updated_at = now().max(next.updated_at.saturating_add(1));
+            if self.repository.update(&next, revision).await? != 1 {
+                return Err(Error::Conflict(id).into());
+            }
+            self.delete_derivatives_after_commit(&next.conversions_disk, obsolete)
+                .await?;
+            Ok(Written::Media(Box::new(next)))
+        }))
+        .await?;
+        let next = match written {
+            Written::Media(next) => *next,
+            // The media was deleted during the conversion.
+            Written::Deleted => {
+                storage::disk(&media.conversions_disk)?
+                    .delete(&path)
+                    .await?;
+                return Ok(());
+            }
+            Written::Stale { discard } => {
+                if discard {
+                    storage::disk(&media.conversions_disk)?
+                        .delete(&path)
+                        .await?;
+                }
+                return Err(Error::Conflict(id));
+            }
+        };
         crate::ConversionCompleted {
             media: next.clone(),
             conversion: conversion.clone(),
@@ -252,7 +285,7 @@ impl MediaLibrary {
     }
 
     pub async fn generate_responsive_images(&self, id: i64, conversion: &str) -> Result<()> {
-        let mut media = self.find(id).await?;
+        let media = self.find(id).await?;
         let download = self.download(&media, conversion).await?;
         let bytes = download.bytes;
         let (width, height) = image::ImageReader::new(std::io::Cursor::new(&bytes))
@@ -330,11 +363,7 @@ impl MediaLibrary {
                 height,
             });
         }
-        let previous = media
-            .responsive_images
-            .insert(conversion.into(), generated)
-            .unwrap_or_default();
-        if self.config.tiny_placeholders {
+        let placeholder = if self.config.tiny_placeholders {
             let mut placeholder = self.placeholder.generate(&bytes)?;
             if self.repository.uses_php_paths()
                 && !placeholder.starts_with("data:image/svg+xml;base64,")
@@ -353,33 +382,73 @@ impl MediaLibrary {
                     base64::engine::general_purpose::STANDARD.encode(svg)
                 );
             }
-            media.placeholders.insert(conversion.into(), placeholder);
+            Some(placeholder)
         } else {
-            media.placeholders.remove(conversion);
-        }
-        let revision = media.revision;
-        media.revision += 1;
-        media.updated_at = now().max(media.updated_at.saturating_add(1));
-        if self.repository.update(&media, revision).await? != 1 {
-            return Err(Error::Conflict(id));
-        }
-        let retained: BTreeSet<_> = media
-            .responsive_images
-            .values()
-            .flatten()
-            .map(|image| image.path.clone())
-            .collect();
-        self.delete_derivatives_after_commit(
-            &media.conversions_disk,
-            previous
-                .into_iter()
-                .map(|image| image.path)
-                .filter(|path| !retained.contains(path))
-                .collect(),
-        )
+            None
+        };
+        // Apply the images to the row as it is now, locked: a conversion or a reorder may have
+        // written it since it was read above.
+        let paths: Vec<_> = generated.iter().map(|image| image.path.clone()).collect();
+        let written = Box::pin(db::transaction(async |_| {
+            let Some(mut next) = self.find_for_update(id).await? else {
+                return Ok(Written::Deleted);
+            };
+            // Images of an original or conversion replaced since the read are stale: write
+            // nothing, so the retry generates them from the file as it is now.
+            if !same_source(&next, &media)
+                || source(&next, conversion) != source(&media, conversion)
+            {
+                return Ok(Written::Stale {
+                    discard: self.owns_stale_output(&next, &media),
+                });
+            }
+            let previous = next
+                .responsive_images
+                .insert(conversion.into(), generated)
+                .unwrap_or_default();
+            match placeholder {
+                Some(placeholder) => next.placeholders.insert(conversion.into(), placeholder),
+                None => next.placeholders.remove(conversion),
+            };
+            let revision = next.revision;
+            next.revision += 1;
+            next.updated_at = now().max(next.updated_at.saturating_add(1));
+            if self.repository.update(&next, revision).await? != 1 {
+                return Err(Error::Conflict(id).into());
+            }
+            let retained: BTreeSet<_> = next
+                .responsive_images
+                .values()
+                .flatten()
+                .map(|image| image.path.clone())
+                .collect();
+            self.delete_derivatives_after_commit(
+                &next.conversions_disk,
+                previous
+                    .into_iter()
+                    .map(|image| image.path)
+                    .filter(|path| !retained.contains(path))
+                    .collect(),
+            )
+            .await?;
+            Ok(Written::Media(Box::new(next)))
+        }))
         .await?;
-        self.event("media.responsive_images_generated", &media)
-            .await
+        let next = match written {
+            Written::Media(next) => *next,
+            // The media was deleted while its images were generated.
+            Written::Deleted => {
+                self.delete_files(&media.conversions_disk, paths).await?;
+                return Ok(());
+            }
+            Written::Stale { discard } => {
+                if discard {
+                    self.delete_files(&media.conversions_disk, paths).await?;
+                }
+                return Err(Error::Conflict(id));
+            }
+        };
+        self.event("media.responsive_images_generated", &next).await
     }
 
     pub(super) async fn delete_derivatives_after_commit(
@@ -396,6 +465,48 @@ impl MediaLibrary {
             Ok(())
         })
         .await?;
+        Ok(())
+    }
+}
+
+/// What a conversion found when it went to write its result onto the row.
+enum Written {
+    Media(Box<Media>),
+    Deleted,
+    Stale { discard: bool },
+}
+
+/// The file that the responsive images of `conversion` are generated from.
+fn source<'a>(media: &'a Media, conversion: &str) -> Option<&'a String> {
+    if conversion.is_empty() {
+        Some(&media.original_path)
+    } else {
+        media.generated_conversions.get(conversion)
+    }
+}
+
+/// Whether `next` still has the original and manipulations that `read` was converted from.
+fn same_source(next: &Media, read: &Media) -> bool {
+    next.file_name == read.file_name
+        && next.original_path == read.original_path
+        && next.manipulations == read.manipulations
+        // The PHP layout keeps its manipulations here, untranslated.
+        && next.attributes.get("_php_manipulations") == read.attributes.get("_php_manipulations")
+}
+
+impl MediaLibrary {
+    /// Whether the files of a stale conversion of `read` belong to that conversion alone, so it
+    /// can remove them. Native paths are unique per attempt. PHP paths derive from the file name:
+    /// with the name unchanged, a newer conversion writes the same path, so the files stay.
+    fn owns_stale_output(&self, next: &Media, read: &Media) -> bool {
+        !self.repository.uses_php_paths() || next.file_name != read.file_name
+    }
+
+    async fn delete_files(&self, disk: &str, paths: Vec<String>) -> Result<()> {
+        let disk = storage::disk(disk)?;
+        for path in paths {
+            disk.delete(&path).await?;
+        }
         Ok(())
     }
 }

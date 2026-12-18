@@ -390,6 +390,17 @@ impl<M: PhpMediaModel> Repository for PhpRepository<M> {
                 .transpose()
         })
     }
+    fn find_for_update(&self, id: i64) -> BoxFuture<'_, Result<Option<Media>>> {
+        Box::pin(async move {
+            M::media_query()
+                .filter(M::META.key.eq(id))
+                .lock_for_update()
+                .first()
+                .await?
+                .map(|row| self.decode(row))
+                .transpose()
+        })
+    }
     fn get<'a>(
         &'a self,
         owner: &'a ModelRef,
@@ -484,7 +495,8 @@ impl<M: PhpMediaModel> Repository for PhpRepository<M> {
     }
     fn update<'a>(&'a self, media: &'a Media, _revision: i64) -> BoxFuture<'a, Result<u64>> {
         Box::pin(async move {
-            // No revision column or invented lock token: PHP also uses last-write-wins.
+            // No revision column or invented lock token: PHP also uses last-write-wins. Writers
+            // that must keep concurrent changes read the row with `find_for_update` first.
             let updated = M::media_query()
                 .filter(M::META.key.eq(media.id))
                 .update_values(
