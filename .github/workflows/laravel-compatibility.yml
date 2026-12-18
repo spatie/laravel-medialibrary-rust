@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - laravel: '0.3.0'
-            package-tools: '0.1.9'
+            package-tools: '0.1.10'
           - laravel: '0.4.0'
             package-tools: latest
           - laravel: latest

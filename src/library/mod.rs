@@ -35,8 +35,8 @@ pub use maintenance::{MaintenanceReport, Selection};
 
 /// Register media defaults, embedded migrations and assets, maintenance commands and the library.
 /// Call `.without_migrations()` when the application owns the schema.
-pub fn service_provider() -> Package {
-    Package::new("media-library")
+pub fn service_provider() -> Package<Config> {
+    Package::<Config>::new("media-library")
         .config(|config, env| {
             config.set(Config::from_env(env));
         })
