@@ -10,7 +10,7 @@ Add the crates.io dependency to your application:
 ```toml
 [dependencies]
 laravel = { package = "laravel-rust", version = ">=0.3.0, <1.0", features = ["database-sqlite"] }
-spatie-laravel-medialibrary = "0.1.8"
+spatie-laravel-medialibrary = "0.1.13"
 ```
 
 The package enables Laravel's backend-neutral `database` feature. You select the driver yourself with `database-sqlite`, `database-postgres` or `database-mysql` on your application's Laravel dependency. SQLite is only an example above, not a package requirement.
@@ -20,6 +20,8 @@ You don't need a workspace-root patch for the image crates. Media Library depend
 ## Registering the service provider
 
 Register `service_provider()` through `with_providers`. Package Tools then registers the media migrations, the library singleton, the defaults, the embedded browser assets and the maintenance commands.
+
+Version 0.1.13 requires Package Tools 0.1.10. The provider returns `Package<spatie_medialibrary::Config>` so Laravel Rust 0.4 retains it alongside other nested packages. Update explicit `Package` type annotations to include that marker; `.without_migrations()` remains available.
 
 Next, configure the application's database and named disks:
 
