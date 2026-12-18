@@ -9,6 +9,14 @@ impl MediaLibrary {
             .map(|media| self.hydrate(media))
             .ok_or(Error::NotFound(id))
     }
+    /// The row as it is now, locked until the surrounding transaction ends.
+    pub(super) async fn find_for_update(&self, id: i64) -> Result<Option<Media>> {
+        Ok(self
+            .repository
+            .find_for_update(id)
+            .await?
+            .map(|media| self.hydrate(media)))
+    }
     pub async fn get_media(&self, owner: &ModelRef, collection: &str) -> Result<Vec<Media>> {
         let mut media: Vec<_> = self
             .repository
@@ -97,7 +105,10 @@ impl MediaLibrary {
     }
     pub async fn save(&self, media: &mut Media) -> Result<()> {
         db::transaction(async |_| {
-            let existing = self.find(media.id).await?;
+            let existing = self
+                .find_for_update(media.id)
+                .await?
+                .ok_or(Error::NotFound(media.id))?;
             if existing.owner != media.owner || existing.collection_name != media.collection_name {
                 return Err(Error::Invalid(
                     "use move_media to change the owner or collection".into(),
@@ -185,23 +196,25 @@ impl MediaLibrary {
         Ok(())
     }
     pub async fn set_new_order(&self, owner: &ModelRef, ids: &[i64], start: i64) -> Result<()> {
-        let mut seen = BTreeSet::new();
-        let mut updates = Vec::new();
-        for (offset, id) in ids.iter().enumerate() {
-            let mut media = self.find(*id).await?;
-            if media.owner != *owner || !seen.insert(*id) {
-                return Err(Error::Invalid(
-                    "order requires distinct media owned by the model".into(),
-                ));
-            }
-            media.order_column = start
-                .checked_add(offset as i64)
-                .ok_or_else(|| Error::Invalid("order overflow".into()))?;
-            updates.push(media);
-        }
         db::transaction(async |_| {
-            for media in &mut updates {
-                self.save(media).await?;
+            let mut seen = BTreeSet::new();
+            for (offset, id) in ids.iter().enumerate() {
+                // Read and write each row under one lock, so a conversion that finishes in between
+                // keeps its flag.
+                let mut media = self
+                    .find_for_update(*id)
+                    .await?
+                    .ok_or(Error::NotFound(*id))?;
+                if media.owner != *owner || !seen.insert(*id) {
+                    return Err(Error::Invalid(
+                        "order requires distinct media owned by the model".into(),
+                    )
+                    .into());
+                }
+                media.order_column = start
+                    .checked_add(offset as i64)
+                    .ok_or_else(|| Error::Invalid("order overflow".into()))?;
+                self.save(&mut media).await?;
             }
             Ok(())
         })

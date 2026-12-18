@@ -37,7 +37,7 @@ With the PHP layout, HTML output also accepts PHP's base64 SVG placeholder as an
 
 ## Transactions and retries
 
-Media operations use native transactions and nested savepoints. Updates compare revisions. When something changed concurrently, the update fails with `Error::Conflict` instead of overwriting the other result. The worker retries failed jobs, but your application must retry its own concurrent operations explicitly.
+Media operations use native transactions and nested savepoints. Updates compare revisions. When something changed concurrently, the update fails with `Error::Conflict` instead of overwriting the other result. A conversion is the exception: when it ends, it reads the media again with a row lock and applies only its own result, so another conversion or a reorder in the meantime doesn't make it fail. When the original or its manipulations changed in the meantime, the conversion writes nothing and fails with `Error::Conflict`. The worker retries failed jobs, but your application must retry its own concurrent operations explicitly.
 
 Queue dispatch and ordinary event listeners wait for the commit, and they are discarded on rollback. This is not an atomic SQL outbox. If the process crashes between the commit and the queue push, the work can be lost. After a dispatch failure, reconcile or regenerate the durable media.
 
