@@ -41,6 +41,6 @@ pub use repository::{MediaModel, Repository};
 #[cfg(feature = "s3")]
 pub use storage::S3PublicVisibility;
 pub use storage::{
-    DefaultFileNamer, DefaultPathGenerator, Downloader, ExactFileRemover, FileNamer, FileRemover,
-    HttpDownloader, PathGenerator, UploadVisibility, UrlGenerator,
+    DefaultFileNamer, DefaultPathGenerator, DiskProvider, Downloader, ExactFileRemover, FileNamer,
+    FileRemover, HttpDownloader, PathGenerator, ResolvedDisk, UploadVisibility, UrlGenerator,
 };

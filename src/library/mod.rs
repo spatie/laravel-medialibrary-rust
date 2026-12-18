@@ -1,7 +1,7 @@
 use crate::{
-    Collection, Config, Conversion, DefaultFileNamer, DefaultPathGenerator, Download, Downloader,
-    Error, ExactFileRemover, FileInfo, FileNamer, FileRemover, HttpDownloader, ImageProcessor,
-    Media, MediaEvent, MediaRecord, ModelKey, ModelRef, PathGenerator, RasterProcessor,
+    Collection, Config, Conversion, DefaultFileNamer, DefaultPathGenerator, DiskProvider, Download,
+    Downloader, Error, FileInfo, FileNamer, FileRemover, HttpDownloader, ImageProcessor, Media,
+    MediaEvent, MediaRecord, ModelKey, ModelRef, PathGenerator, RasterProcessor, ResolvedDisk,
     ResponsiveImage, Result, Scheduling, UrlGenerator,
     conversion::{
         BlurredPlaceholder, FileSizeOptimizedWidthCalculator, TinyPlaceholderGenerator,
@@ -78,7 +78,8 @@ pub struct MediaLibrary {
     model_conversions: BTreeMap<(String, ModelKey), ModelConversions>,
     path_generator: Arc<dyn PathGenerator>,
     file_namer: Arc<dyn FileNamer>,
-    file_remover: Arc<dyn FileRemover>,
+    file_remover: Option<Arc<dyn FileRemover>>,
+    disk_provider: Option<Arc<dyn DiskProvider>>,
     url_generator: Option<Arc<dyn UrlGenerator>>,
     processor: Arc<dyn ImageProcessor>,
     downloader: Arc<dyn Downloader>,
@@ -98,7 +99,8 @@ impl Default for MediaLibrary {
             model_conversions: BTreeMap::new(),
             path_generator: Arc::new(DefaultPathGenerator::default()),
             file_namer: Arc::new(DefaultFileNamer),
-            file_remover: Arc::new(ExactFileRemover),
+            file_remover: None,
+            disk_provider: None,
             url_generator: None,
             processor: Arc::new(RasterProcessor),
             downloader: Arc::new(HttpDownloader::default()),
@@ -222,12 +224,59 @@ impl MediaLibrary {
         self.file_namer = Arc::new(namer);
         self
     }
+    pub fn disk_provider(&mut self, provider: impl DiskProvider + 'static) -> &mut Self {
+        self.disk_provider = Some(Arc::new(provider));
+        self
+    }
+    pub(crate) async fn pin_disk(&self, name: &str) -> Result<String> {
+        let pinned = match &self.disk_provider {
+            Some(provider) => provider.pin(name).await?,
+            None => name.to_owned(),
+        };
+        if pinned.is_empty() {
+            return Err(Error::Invalid("disk name cannot be empty".into()));
+        }
+        Ok(pinned)
+    }
+    pub(crate) async fn resolve_disk(&self, name: &str) -> Result<ResolvedDisk> {
+        let mut resolved = match &self.disk_provider {
+            Some(provider) => provider.resolve(name).await?,
+            None => ResolvedDisk::new(storage::disk(name)?),
+        };
+        resolved.prefix = resolved.normalized_prefix()?;
+        Ok(resolved)
+    }
     pub fn file_remover(&mut self, remover: impl FileRemover + 'static) -> &mut Self {
-        self.file_remover = Arc::new(remover);
+        self.file_remover = Some(Arc::new(remover));
         self
     }
     pub(crate) async fn remove_files(&self, media: &Media) -> Result<()> {
-        self.file_remover.remove(media).await
+        if let Some(remover) = &self.file_remover {
+            remover.remove(media).await
+        } else {
+            self.remove_exact_files(media).await
+        }
+    }
+    pub(crate) async fn remove_exact_files(&self, media: &Media) -> Result<()> {
+        let paths: BTreeSet<_> = std::iter::once((&media.disk, &media.original_path))
+            .chain(
+                media
+                    .generated_conversions
+                    .values()
+                    .map(|path| (&media.conversions_disk, path)),
+            )
+            .chain(
+                media
+                    .responsive_images
+                    .values()
+                    .flatten()
+                    .map(|image| (&media.conversions_disk, &image.path)),
+            )
+            .collect();
+        for (disk, path) in paths {
+            self.resolve_disk(disk).await?.delete(path).await?;
+        }
+        Ok(())
     }
     pub fn url_generator(&mut self, generator: impl UrlGenerator + 'static) -> &mut Self {
         self.url_generator = Some(Arc::new(generator));
@@ -320,7 +369,7 @@ pub struct FileAdder<'a> {
     manipulations: BTreeMap<String, Vec<crate::Manipulation>>,
     php_manipulations: Option<Value>,
     source: Option<PathBuf>,
-    disk_source: Option<(String, String)>,
+    disk_source: Option<(ResolvedDisk, String)>,
     preserve: bool,
     copy_conversions_from: Option<Media>,
     conversions_disk: Option<String>,

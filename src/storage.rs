@@ -138,6 +138,144 @@ impl UploadVisibility for S3PublicVisibility {
     }
 }
 
+/// A resolved storage disk and optional path prefix returned by a [`DiskProvider`].
+#[derive(Clone, Debug)]
+pub struct ResolvedDisk {
+    pub disk: laravel::storage::Disk,
+    pub prefix: Option<String>,
+}
+
+impl ResolvedDisk {
+    pub fn new(disk: laravel::storage::Disk) -> Self {
+        Self { disk, prefix: None }
+    }
+
+    pub fn with_prefix(disk: laravel::storage::Disk, prefix: impl Into<String>) -> Self {
+        let prefix = prefix.into();
+        let trimmed = prefix.trim_matches('/');
+        Self {
+            disk,
+            prefix: (!trimmed.is_empty()).then(|| trimmed.to_owned()),
+        }
+    }
+
+    pub(crate) fn normalized_prefix(&self) -> Result<Option<String>> {
+        let Some(prefix) = self.prefix.as_deref() else {
+            return Ok(None);
+        };
+        let trimmed = prefix.trim_matches('/');
+        if trimmed.is_empty() {
+            return Ok(None);
+        }
+        validate_path(trimmed)?;
+        Ok(Some(trimmed.to_owned()))
+    }
+
+    pub(crate) fn scoped_path(&self, path: &str) -> String {
+        match self.prefix.as_deref() {
+            Some(prefix) if !prefix.is_empty() && path.is_empty() => prefix.to_owned(),
+            Some(prefix) if !prefix.is_empty() => format!("{prefix}/{path}"),
+            _ => path.to_owned(),
+        }
+    }
+
+    pub(crate) async fn put(&self, path: &str, contents: Vec<u8>) -> Result<()> {
+        let scoped = self.scoped_path(path);
+        self.disk.put(&scoped, contents).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn write_stream<S, E>(&self, path: &str, stream: S) -> Result<()>
+    where
+        S: futures_util::Stream<Item = std::result::Result<laravel::storage::Bytes, E>>
+            + Send
+            + 'static,
+        E: Into<laravel::Error> + 'static,
+    {
+        let scoped = self.scoped_path(path);
+        self.disk.write_stream(&scoped, stream).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn get_with_limit(
+        &self,
+        path: &str,
+        limit: u64,
+    ) -> Result<laravel::storage::Bytes> {
+        let scoped = self.scoped_path(path);
+        Ok(self.disk.get_with_limit(&scoped, limit).await?)
+    }
+
+    pub(crate) async fn read_stream(&self, path: &str) -> Result<laravel::storage::ReadFile> {
+        let scoped = self.scoped_path(path);
+        Ok(self.disk.read_stream(&scoped).await?)
+    }
+
+    pub(crate) async fn exists(&self, path: &str) -> Result<bool> {
+        let scoped = self.scoped_path(path);
+        Ok(self.disk.exists(&scoped).await?)
+    }
+
+    pub(crate) async fn copy(&self, from: &str, to: &str) -> Result<()> {
+        let scoped_from = self.scoped_path(from);
+        let scoped_to = self.scoped_path(to);
+        self.disk.copy(&scoped_from, &scoped_to).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn delete(&self, path: &str) -> Result<()> {
+        let scoped = self.scoped_path(path);
+        self.disk.delete(&scoped).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn url(&self, path: &str) -> Result<String> {
+        let scoped = self.scoped_path(path);
+        Ok(self.disk.url(&scoped).await?)
+    }
+
+    pub(crate) async fn temporary_url(
+        &self,
+        path: &str,
+        expires: laravel::time::Timestamp,
+    ) -> Result<String> {
+        let scoped = self.scoped_path(path);
+        Ok(self.disk.temporary_url(&scoped, expires).await?)
+    }
+
+    pub(crate) fn all_files(
+        &self,
+        prefix: &str,
+    ) -> futures_util::stream::BoxStream<'static, laravel::Result<String>> {
+        use futures_util::StreamExt;
+        let scoped = self.scoped_path(prefix);
+        let strip = self.prefix.as_ref().map(|p| format!("{p}/"));
+        Box::pin(self.disk.all_files(&scoped).map(move |item| {
+            item.map(|path| match &strip {
+                Some(prefix) => path
+                    .strip_prefix(prefix.as_str())
+                    .unwrap_or(&path)
+                    .to_owned(),
+                None => path,
+            })
+        }))
+    }
+}
+
+/// Resolve and pin storage disks at runtime for a [`crate::MediaLibrary`] instance.
+pub trait DiskProvider: Send + Sync {
+    /// Resolve a disk name to a concrete storage disk and optional folder prefix.
+    fn resolve<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<ResolvedDisk>>;
+
+    /// Return the concrete disk name to persist on a new media record so later reads
+    /// and queued jobs resolve the same storage without the original request context.
+    ///
+    /// Defaults to keeping `name` unchanged.
+    fn pin<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move { Ok(name.to_owned()) })
+    }
+}
+
 pub struct ExactFileRemover;
 impl FileRemover for ExactFileRemover {
     fn remove<'a>(&'a self, media: &'a Media) -> BoxFuture<'a, Result<()>> {
