@@ -17,9 +17,14 @@ impl MediaLibrary {
     async fn url_for(&self, disk: &str, path: &str, updated_at: u64) -> Result<String> {
         let version = self.config.version_urls.then_some(updated_at);
         if let Some(generator) = &self.url_generator {
-            return generator.url(disk, path, version);
+            let scoped = if self.disk_provider.is_some() {
+                self.resolve_disk(disk).await?.scoped_path(path)
+            } else {
+                path.to_owned()
+            };
+            return generator.url(disk, &scoped, version);
         }
-        let mut url = storage::disk(disk)?.url(path).await?;
+        let mut url = self.resolve_disk(disk).await?.url(path).await?;
         if let Some(version) = version {
             url.push(if url.contains('?') { '&' } else { '?' });
             url.push_str(&format!("v={version}"));
@@ -46,13 +51,21 @@ impl MediaLibrary {
     ) -> Result<String> {
         let (disk, path) = self.get_path(media, conversion)?;
         if let Some(generator) = &self.url_generator {
-            return generator.temporary_url(disk, path, expires_at);
+            let scoped = if self.disk_provider.is_some() {
+                self.resolve_disk(disk).await?.scoped_path(path)
+            } else {
+                path.to_owned()
+            };
+            return generator.temporary_url(disk, &scoped, expires_at);
         }
         let seconds =
             i64::try_from(expires_at).map_err(|_| Error::Invalid("expiry overflow".into()))?;
         let expires = laravel::time::Timestamp::from_second(seconds)
             .map_err(|_| Error::Invalid("expiry overflow".into()))?;
-        Ok(storage::disk(disk)?.temporary_url(path, expires).await?)
+        self.resolve_disk(disk)
+            .await?
+            .temporary_url(path, expires)
+            .await
     }
     pub async fn get_first_media_url(
         &self,
@@ -95,7 +108,9 @@ impl MediaLibrary {
     }
     pub async fn download(&self, media: &Media, conversion: &str) -> Result<Download> {
         let (disk, path) = self.get_path(media, conversion)?;
-        let bytes = storage::disk(disk)?
+        let bytes = self
+            .resolve_disk(disk)
+            .await?
             .get_with_limit(path, self.config.max_file_size)
             .await?
             .to_vec();
@@ -113,7 +128,7 @@ impl MediaLibrary {
         conversion: &str,
     ) -> Result<laravel::storage::ReadFile> {
         let (disk, path) = self.get_path(media, conversion)?;
-        Ok(storage::disk(disk)?.read_stream(path).await?)
+        self.resolve_disk(disk).await?.read_stream(path).await
     }
     pub fn response(
         &self,
@@ -121,8 +136,34 @@ impl MediaLibrary {
         conversion: &str,
         inline: bool,
     ) -> Result<laravel::storage::FileResponse> {
+        if self.disk_provider.is_some() {
+            return Err(Error::Invalid(
+                "response() cannot resolve a custom DiskProvider; use response_async()".into(),
+            ));
+        }
         let (disk, path) = self.get_path(media, conversion)?;
         let disk = storage::disk(disk)?;
+        Self::build_response(disk, path, media, conversion, inline)
+    }
+    /// Build a file response using the configured `DiskProvider` when present.
+    pub async fn response_async(
+        &self,
+        media: &Media,
+        conversion: &str,
+        inline: bool,
+    ) -> Result<laravel::storage::FileResponse> {
+        let (disk, path) = self.get_path(media, conversion)?;
+        let resolved = self.resolve_disk(disk).await?;
+        let scoped = resolved.scoped_path(path);
+        Self::build_response(resolved.disk, &scoped, media, conversion, inline)
+    }
+    fn build_response(
+        disk: storage::Disk,
+        path: &str,
+        media: &Media,
+        conversion: &str,
+        inline: bool,
+    ) -> Result<laravel::storage::FileResponse> {
         let response = if inline {
             disk.response(path)?
         } else {
@@ -135,8 +176,36 @@ impl MediaLibrary {
         })
     }
     pub fn attachment(&self, media: &Media, conversion: &str) -> Result<laravel::mail::Attachment> {
+        if self.disk_provider.is_some() {
+            return Err(Error::Invalid(
+                "attachment() cannot resolve a custom DiskProvider; use attachment_async()".into(),
+            ));
+        }
         let (disk, path) = self.get_path(media, conversion)?;
         let attachment = laravel::mail::Attachment::from_storage_disk(disk, path);
+        Ok(if conversion.is_empty() {
+            attachment.content_type(&media.mime_type)
+        } else {
+            attachment
+        })
+    }
+    /// Build a mail attachment using the configured `DiskProvider` when present.
+    pub async fn attachment_async(
+        &self,
+        media: &Media,
+        conversion: &str,
+    ) -> Result<laravel::mail::Attachment> {
+        if self.disk_provider.is_none() {
+            return self.attachment(media, conversion);
+        }
+        let (disk, path) = self.get_path(media, conversion)?;
+        let bytes = self
+            .resolve_disk(disk)
+            .await?
+            .get_with_limit(path, self.config.max_file_size)
+            .await?;
+        let file_name = path.rsplit('/').next().unwrap_or(&media.file_name);
+        let attachment = laravel::mail::Attachment::from_bytes(bytes, file_name);
         Ok(if conversion.is_empty() {
             attachment.content_type(&media.mime_type)
         } else {
@@ -254,6 +323,7 @@ impl MediaLibrary {
                 .and_then(|seconds| now().checked_add(seconds))
                 .ok_or_else(|| Error::Invalid("expiry overflow".into()))?,
         };
+        let mut resolved = None;
         let mut urls = Vec::new();
         for image in media
             .responsive_images
@@ -261,10 +331,18 @@ impl MediaLibrary {
             .into_iter()
             .flatten()
         {
+            let scoped = if self.disk_provider.is_some() {
+                if resolved.is_none() {
+                    resolved = Some(self.resolve_disk(&media.conversions_disk).await?);
+                }
+                resolved.as_ref().unwrap().scoped_path(&image.path)
+            } else {
+                image.path.clone()
+            };
             if let Some(signed) = self.url_generator.as_ref().and_then(|generator| {
                 generator.responsive_image_temporary_url(
                     &media.conversions_disk,
-                    &image.path,
+                    &scoped,
                     expires_at,
                     options,
                 )
@@ -280,8 +358,13 @@ impl MediaLibrary {
                     .map_err(|_| Error::Invalid("expiry overflow".into()))?;
                 let expires = laravel::time::Timestamp::from_second(seconds)
                     .map_err(|_| Error::Invalid("expiry overflow".into()))?;
+                if resolved.is_none() {
+                    resolved = Some(self.resolve_disk(&media.conversions_disk).await?);
+                }
                 urls.push(
-                    storage::disk(&media.conversions_disk)?
+                    resolved
+                        .as_ref()
+                        .unwrap()
                         .temporary_url(&image.path, expires)
                         .await?,
                 );

@@ -35,3 +35,51 @@ Without a conversions disk, conversions stay on the same disk as the original.
 ## Object storage
 
 For object storage, enable the framework's S3 feature and configure its backend. Configure credentials in your app and qualify cloud behavior separately. The examples and integration tests use local disks.
+
+## Resolving disks at runtime
+
+If your application builds disks dynamically per tenant or changes its default disk over time, implement `DiskProvider` and register it on `MediaLibrary`. Each library instance owns its provider, so concurrent applications or requests do not affect one another.
+
+`pin` returns the concrete disk name stored on new records (for both `disk` and `conversions_disk`). `resolve` maps that saved name to a `ResolvedDisk` containing a `laravel::storage::Disk` and an optional path prefix applied consistently to originals, conversions, responsive images, URLs, visibility hooks and queued cleanup.
+
+```rust
+use futures_util::future::BoxFuture;
+use laravel::{config::filesystems::LocalDisk, storage};
+use spatie_medialibrary::{DiskProvider, ResolvedDisk};
+
+struct TenantDisks {
+    root: std::path::PathBuf,
+    active: String,
+}
+
+impl DiskProvider for TenantDisks {
+    fn pin<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<String>> {
+        let pinned = if name == "media" { self.active.clone() } else { name.to_owned() };
+        Box::pin(async move { Ok(pinned) })
+    }
+
+    fn resolve<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<ResolvedDisk>> {
+        let path = self.root.join(name);
+        let prefix = name.to_owned();
+        Box::pin(async move {
+            let disk = storage::build(LocalDisk::new(path).mount("/tenant").public())?;
+            Ok(ResolvedDisk::with_prefix(disk, prefix))
+        })
+    }
+}
+
+library.disk_provider(TenantDisks {
+    root: directory.path().join("tenants"),
+    active: "acme".into(),
+});
+
+let media = library.add_media(&your_model, &path_to_file)?
+    .to_media_collection("images", Some("media")).await?;
+assert_eq!(media.disk, "acme");
+assert_eq!(media.conversions_disk, "acme");
+
+let _response = library.response_async(&media, "", false).await?;
+let _attachment = library.attachment_async(&media, "").await?;
+```
+
+When a `DiskProvider` is configured, use `response_async` and `attachment_async` instead of the synchronous `response` and `attachment` methods so file responses and mail attachments resolve through the same provider.
