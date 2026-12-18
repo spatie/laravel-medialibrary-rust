@@ -45,3 +45,5 @@ If you only want a shared prefix, you don't need a custom generator. Use `Defaul
 Changing the generator does not move existing files. Their saved paths remain in use.
 
 PHP-table models work differently. They derive paths from the current strategy instead of persisting them. Originals have no UUID subdirectory and conversions have no attempt UUID. Use the PHP application's prefix and custom generator on both sides. Changing it requires moving the existing files. See [existing media tables](../installation-setup.md#existing-media-tables).
+
+For dynamically constructed disks or a per-disk folder prefix chosen at runtime, combine `PathGenerator` with a [`DiskProvider`](working-with-multiple-filesystems.md#resolving-disks-at-runtime).

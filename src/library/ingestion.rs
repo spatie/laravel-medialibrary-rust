@@ -105,7 +105,8 @@ impl MediaLibrary {
         disk: &str,
         path: &str,
     ) -> Result<FileAdder<'a>> {
-        let bytes = storage::disk(disk)?
+        let resolved = self.resolve_disk(disk).await?;
+        let bytes = resolved
             .get_with_limit(path, self.config.max_file_size)
             .await?;
         let mut adder = self.add_media_from_bytes(
@@ -113,7 +114,7 @@ impl MediaLibrary {
             path.rsplit('/').next().unwrap_or(path),
             bytes.to_vec(),
         );
-        adder.disk_source = Some((disk.into(), path.into()));
+        adder.disk_source = Some((resolved, path.into()));
         Ok(adder)
     }
     pub fn add_media_from_upload<'a>(

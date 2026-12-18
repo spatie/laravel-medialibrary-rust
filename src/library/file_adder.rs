@@ -94,17 +94,23 @@ impl<'a> FileAdder<'a> {
         {
             return Err(Error::Rejected(collection.into()));
         }
-        let disk = disk
+        let requested_disk = disk
             .map(str::to_owned)
             .or(options.disk.clone())
             .unwrap_or_else(|| library.config.disk.clone());
-        let conversions_disk = self
+        let disk = library.pin_disk(&requested_disk).await?;
+        let conversions_disk = match self
             .conversions_disk
             .or(options.conversions_disk.clone())
             .or(library.config.conversions_disk.clone())
-            .unwrap_or_else(|| disk.clone());
-        storage::disk(&disk)?;
-        storage::disk(&conversions_disk)?;
+        {
+            Some(name) => library.pin_disk(&name).await?,
+            None => disk.clone(),
+        };
+        let resolved_disk = library.resolve_disk(&disk).await?;
+        if conversions_disk != disk {
+            library.resolve_disk(&conversions_disk).await?;
+        }
         self.input.rewind()?;
         let timestamp = now();
         let name = self.name.unwrap_or_else(|| {
@@ -186,24 +192,28 @@ impl<'a> FileAdder<'a> {
                 )
             };
             validate_path(&media.original_path)?;
-            let disk = storage::disk(&media.disk)?;
             match &mut self.input {
                 Input::Bytes(bytes) => {
-                    disk.put(&media.original_path, std::mem::take(bytes.get_mut()))
+                    resolved_disk
+                        .put(&media.original_path, std::mem::take(bytes.get_mut()))
                         .await?
                 }
                 Input::Spool(file) => {
-                    disk.write_stream(
-                        &media.original_path,
-                        tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(
-                            file.reopen()?,
-                        )),
-                    )
-                    .await?
+                    resolved_disk
+                        .write_stream(
+                            &media.original_path,
+                            tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(
+                                file.reopen()?,
+                            )),
+                        )
+                        .await?
                 }
             }
             library
-                .apply_visibility(&media.disk, &media.original_path)
+                .apply_visibility(
+                    &media.disk,
+                    &resolved_disk.scoped_path(&media.original_path),
+                )
                 .await?;
             let responsive = self.responsive || options.responsive;
             let copied = if let Some(source) = &self.copy_conversions_from {
@@ -241,7 +251,7 @@ impl<'a> FileAdder<'a> {
                         tokio::fs::remove_file(path).await?;
                     }
                     if let Some((disk, path)) = remote {
-                        storage::disk(&disk)?.delete(&path).await?;
+                        disk.delete(&path).await?;
                     }
                     Ok(())
                 })
@@ -254,7 +264,7 @@ impl<'a> FileAdder<'a> {
             // AfterCommitError means the row is durable; never delete its original.
             if !media.original_path.is_empty() && library.repository.find(media.id).await?.is_none()
             {
-                ExactFileRemover.remove(&media).await?;
+                library.remove_exact_files(&media).await?;
             }
             return Err(error.into());
         }

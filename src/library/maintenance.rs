@@ -164,7 +164,7 @@ impl MediaLibrary {
                 }
             }
         }
-        let disk_handle = storage::disk(disk)?;
+        let disk_handle = self.resolve_disk(disk).await?;
         let mut stream = disk_handle.all_files(prefix);
         let mut report = MaintenanceReport::default();
         while let Some(path) = stream.try_next().await? {
