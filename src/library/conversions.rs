@@ -259,16 +259,12 @@ impl MediaLibrary {
             Written::Media(next) => *next,
             // The media was deleted during the conversion.
             Written::Deleted => {
-                storage::disk(&media.conversions_disk)?
-                    .delete(&path)
-                    .await?;
+                disk.delete(&path).await?;
                 return Ok(());
             }
             Written::Stale { discard } => {
                 if discard {
-                    storage::disk(&media.conversions_disk)?
-                        .delete(&path)
-                        .await?;
+                    disk.delete(&path).await?;
                 }
                 return Err(Error::Conflict(id));
             }
@@ -493,6 +489,8 @@ fn source<'a>(media: &'a Media, conversion: &str) -> Option<&'a String> {
 fn same_source(next: &Media, read: &Media) -> bool {
     next.file_name == read.file_name
         && next.original_path == read.original_path
+        && next.disk == read.disk
+        && next.conversions_disk == read.conversions_disk
         && next.manipulations == read.manipulations
         // The PHP layout keeps its manipulations here, untranslated.
         && next.attributes.get("_php_manipulations") == read.attributes.get("_php_manipulations")
@@ -507,7 +505,7 @@ impl MediaLibrary {
     }
 
     async fn delete_files(&self, disk: &str, paths: Vec<String>) -> Result<()> {
-        let disk = storage::disk(disk)?;
+        let disk = self.resolve_disk(disk).await?;
         for path in paths {
             disk.delete(&path).await?;
         }

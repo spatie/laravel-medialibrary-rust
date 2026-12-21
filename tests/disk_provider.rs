@@ -176,6 +176,30 @@ fn app_with_library(root: &Path, library: MediaLibrary, php_table: bool) -> Appl
             services.instance(library);
             services.migrations().add(support::migrations());
         })
+        .with_events(|events, _| {
+            events.listen_at_dispatch(
+                async |event: laravel::event::Event<ConversionWillStart>,
+                       library: Inject<MediaLibrary>| {
+                    let media = &event.media;
+                    match media
+                        .get_custom_property("during_conversion")
+                        .and_then(serde_json::Value::as_str)
+                    {
+                        Some("delete") => library.delete_media(media.id).await?,
+                        Some("disk") if media.conversions_disk == "disk-v1" => {
+                            let id = media.id;
+                            db::query!(
+                                "UPDATE media SET conversions_disk = 'disk-v2' WHERE id = {id}"
+                            )
+                            .statement()
+                            .await?;
+                        }
+                        _ => {}
+                    }
+                    Ok::<_, laravel::Error>(())
+                },
+            );
+        })
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.get("/download", |library: Inject<MediaLibrary>| async move {
@@ -939,5 +963,208 @@ async fn native_disk_urls_and_temporary_urls_apply_provider_prefix_once() -> lar
     })
     .await?;
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn deleted_media_discards_conversion_output_on_provider_disks() -> laravel::Result<()> {
+    for php_table in [false, true] {
+        let root = tempfile::tempdir()?;
+        let provider =
+            DynamicDiskProvider::new(root.path().join("storage")).with_prefix("disk-v1", "tenant");
+        let mut library = MediaLibrary::new();
+        if php_table {
+            library.use_php_media_model::<PhpMediaRecord>()?;
+        }
+        library.config.disk = "disk-v1".into();
+        library.disk_provider(provider);
+        let app = app_with_library(root.path(), library.clone(), php_table);
+        support::migrate(&app).await;
+        app.scope(async || {
+            if php_table {
+                create_php_media_table().await?;
+            }
+            let media = library
+                .add_media_from_bytes(&ModelRef::new("article", 1), "photo.png", support::image())
+                .with_custom_properties(json!({"during_conversion": "delete"}))
+                .to_media_collection("photos", None)
+                .await?;
+            library
+                .perform_conversion(
+                    media.id,
+                    &Conversion::new("thumb").width(24).non_optimized(),
+                )
+                .await?;
+            assert!(matches!(
+                library.find(media.id).await,
+                Err(Error::NotFound(_))
+            ));
+            let files = library.clean_unreferenced("disk-v1", "1", true).await?;
+            assert_eq!(
+                files.processed, 1,
+                "only the original should await queued cleanup"
+            );
+            Ok::<_, laravel::Error>(())
+        })
+        .await?;
+        support::work(&app).await;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn php_conversion_retries_when_its_destination_disk_changes() -> laravel::Result<()> {
+    let root = tempfile::tempdir()?;
+    let provider = DynamicDiskProvider::new(root.path().join("storage"))
+        .with_prefix("disk-v1", "old")
+        .with_prefix("disk-v2", "new");
+    let mut library = MediaLibrary::new();
+    library.use_php_media_model::<PhpMediaRecord>()?;
+    library.config.disk = "disk-v1".into();
+    library.disk_provider(provider);
+    let app = app_with_library(root.path(), library.clone(), true);
+    support::migrate(&app).await;
+    app.scope(async || {
+        create_php_media_table().await?;
+        let media = library
+            .add_media_from_bytes(&ModelRef::new("article", 1), "photo.png", support::image())
+            .with_custom_properties(json!({"during_conversion": "disk"}))
+            .to_media_collection("photos", None)
+            .await?;
+        let conversion = Conversion::new("thumb").width(24).non_optimized();
+        assert!(matches!(
+            library.perform_conversion(media.id, &conversion).await,
+            Err(Error::Conflict(_))
+        ));
+        let media = library.find(media.id).await?;
+        assert_eq!(media.conversions_disk, "disk-v2");
+        assert!(!media.has_generated_conversion("thumb"));
+        library.perform_conversion(media.id, &conversion).await?;
+        assert!(
+            library
+                .conversion_exists(&library.find(media.id).await?, "thumb")
+                .await?
+        );
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn responsive_results_keep_edits_and_discard_deleted_or_renamed_sources_on_provider_disks()
+-> laravel::Result<()> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    struct WriteDuringResponsive {
+        armed: Arc<AtomicBool>,
+        action: &'static str,
+    }
+    impl UploadVisibility for WriteDuringResponsive {
+        fn apply<'a>(&'a self, _disk: &'a str, path: &'a str) -> BoxFuture<'a, Result<()>> {
+            Box::pin(async move {
+                if !path.contains("/responsive-images/")
+                    || !self.armed.swap(false, Ordering::SeqCst)
+                {
+                    return Ok(());
+                }
+                let library = laravel::resolve::<MediaLibrary>().await?;
+                match self.action {
+                    "delete" => library.delete_media(1).await?,
+                    "rename" => {
+                        library.rename_media(1, "renamed.png").await?;
+                    }
+                    _ => {
+                        let mut media = library.find(1).await?;
+                        media.name = "Edited during responsive generation".into();
+                        media.order_column = 17;
+                        library.save(&mut media).await?;
+                    }
+                }
+                Ok(())
+            })
+        }
+    }
+    for php_table in [false, true] {
+        for action in ["edit", "delete", "rename"] {
+            let root = tempfile::tempdir()?;
+            let provider = DynamicDiskProvider::new(root.path().join("storage"))
+                .with_prefix("disk-v1", "tenant");
+            let armed = Arc::new(AtomicBool::new(false));
+            let mut library = MediaLibrary::new();
+            if php_table {
+                library.use_php_media_model::<PhpMediaRecord>()?;
+            }
+            library.config.disk = "disk-v1".into();
+            library.config.tiny_placeholders = false;
+            library
+                .disk_provider(provider)
+                .width_calculator(FixedWidths)
+                .upload_visibility(WriteDuringResponsive {
+                    armed: armed.clone(),
+                    action,
+                });
+            let app = app_with_library(root.path(), library.clone(), php_table);
+            support::migrate(&app).await;
+            app.scope(async || {
+                if php_table {
+                    create_php_media_table().await?;
+                }
+                let media = library
+                    .add_media_from_bytes(
+                        &ModelRef::new("article", 1),
+                        "photo.png",
+                        support::image(),
+                    )
+                    .to_media_collection("photos", None)
+                    .await?;
+                armed.store(true, Ordering::SeqCst);
+                let result = library.generate_responsive_images(media.id, "").await;
+                match action {
+                    "edit" => {
+                        result?;
+                        let media = library.find(media.id).await?;
+                        assert_eq!(media.name, "Edited during responsive generation");
+                        assert_eq!(media.order_column, 17);
+                        assert!(library.responsive_images_exist(&media, "").await?);
+                    }
+                    "delete" => {
+                        result?;
+                        assert!(matches!(
+                            library.find(media.id).await,
+                            Err(Error::NotFound(_))
+                        ));
+                        assert_eq!(
+                            library
+                                .clean_unreferenced("disk-v1", "1", true)
+                                .await?
+                                .processed,
+                            1
+                        );
+                    }
+                    _ => {
+                        assert!(matches!(result, Err(Error::Conflict(_))));
+                        let media = library.find(media.id).await?;
+                        assert_eq!(media.file_name, "renamed.png");
+                        assert!(media.responsive_images.is_empty());
+                        assert_eq!(
+                            library
+                                .clean_unreferenced("disk-v1", "1", true)
+                                .await?
+                                .processed,
+                            0
+                        );
+                        library.generate_responsive_images(media.id, "").await?;
+                        assert!(
+                            library
+                                .responsive_images_exist(&library.find(media.id).await?, "")
+                                .await?
+                        );
+                    }
+                }
+                Ok::<_, laravel::Error>(())
+            })
+            .await?;
+        }
+    }
     Ok(())
 }
