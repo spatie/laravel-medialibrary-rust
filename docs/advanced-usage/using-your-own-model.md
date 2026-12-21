@@ -52,7 +52,7 @@ Its typed constants map each PHP column, including nullable timestamps and JSON 
 
 PHP-layout inserts use native creating hooks, so additional required columns must have defaults or be set by those hooks. Updates only touch package-owned mutable columns and don't overwrite extra columns. Like the snapshot repository, bulk updates and deletes don't invoke native per-row hooks.
 
-If your application needs a different lifecycle or persistence policy, implement the public `Repository` trait and call `library.repository(...)`. Return `true` from `uses_php_paths` to derive PHP paths through the library's current strategies.
+If your application needs a different lifecycle or persistence policy, implement the public `Repository` trait and call `library.repository(...)`. Return `true` from `uses_php_paths` to derive PHP paths through the library's current strategies. Implement `find_for_update` with a row lock too: conversions and `set_new_order` read the media with it before they write, so they keep what another worker changed in the meantime. The default calls `find`, without a lock. The built-in repositories add `FOR UPDATE` to your `media_query`, so on PostgreSQL that query can't use `DISTINCT`, aggregates or an outer join.
 
 `get_many` defaults to one `get` per distinct owner. Override it to load many owners in one query.
 

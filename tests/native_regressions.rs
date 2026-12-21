@@ -1,7 +1,10 @@
 mod support;
 
 use laravel::{
-    Application, db, event, queue, storage,
+    Application, db, event,
+    event::Event,
+    foundation::ApplicationBuilder,
+    queue, storage,
     testing::{InteractsWithDatabase, MakesConsoleRequests, MakesHttpRequests},
 };
 use serde_json::json;
@@ -51,6 +54,10 @@ async fn provider_serves_embedded_assets_with_application_overrides() -> laravel
 }
 
 fn application() -> Application {
+    configure().create()
+}
+
+fn configure() -> ApplicationBuilder {
     Application::configure()
         // Refresh round-trips SQLx's relative memory filename as a URL. A Windows drive prefix
         // becomes an invalid URL port; a relative root ending in a forward slash avoids that.
@@ -82,7 +89,6 @@ fn application() -> Application {
             );
         })
         .refresh_database()
-        .create()
 }
 
 #[test]
@@ -817,5 +823,53 @@ async fn async_custom_downloaders_are_rewound_and_cannot_bypass_the_size_limit(
         ),
         "{error:?}"
     );
+    Ok(())
+}
+
+/// An application in which someone moves a media to position 7 while its `thumb` conversion runs,
+/// after the conversion read the row, when the media has the custom property `reorder_during_thumb`.
+fn application_with_a_reorder_during_a_conversion() -> Application {
+    configure()
+        .with_events(|events, _| {
+            events.listen_at_dispatch(async |event: Event<ConversionWillStart>| {
+                let media = &event.media;
+                if event.conversion.name == "thumb"
+                    && media.get_custom_property("reorder_during_thumb").is_some()
+                {
+                    MediaLibrary::new()
+                        .set_new_order(&media.owner, &[media.id], 7)
+                        .await?;
+                }
+                Ok::<_, laravel::Error>(())
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = crate::application_with_a_reorder_during_a_conversion)]
+async fn a_conversion_applies_its_result_to_media_reordered_meanwhile(
+    _app: Application,
+) -> laravel::Result<()> {
+    let _originals = storage::fake("public")?;
+    let _derivatives = storage::fake("conversions")?;
+    let thumb = Conversion::new("thumb")
+        .width(24)
+        .non_queued()
+        .non_optimized();
+    let mut library = MediaLibrary::new();
+    library.register_conversion("article", thumb.clone());
+    let owner = ModelRef::new("article", 7);
+    let mut media = library
+        .add_media_from_bytes(&owner, "photo.png", support::image())
+        .to_media_collection("photos", None)
+        .await?;
+    media.set_custom_property("reorder_during_thumb", json!(true))?;
+    library.save(&mut media).await?;
+
+    library.perform_conversion(media.id, &thumb).await?;
+
+    let media = library.find(media.id).await?;
+    assert_eq!(media.order_column, 7);
+    assert!(media.has_generated_conversion("thumb"));
     Ok(())
 }
