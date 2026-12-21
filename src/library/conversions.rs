@@ -105,7 +105,12 @@ impl MediaLibrary {
 
     pub async fn conversion_exists(&self, media: &Media, name: &str) -> Result<bool> {
         match media.generated_conversions.get(name) {
-            Some(path) => Ok(storage::disk(&media.conversions_disk)?.exists(path).await?),
+            Some(path) => {
+                self.resolve_disk(&media.conversions_disk)
+                    .await?
+                    .exists(path)
+                    .await
+            }
             None => Ok(false),
         }
     }
@@ -117,7 +122,7 @@ impl MediaLibrary {
         else {
             return Ok(false);
         };
-        let disk = storage::disk(&media.conversions_disk)?;
+        let disk = self.resolve_disk(&media.conversions_disk).await?;
         for image in images {
             if !disk.exists(&image.path).await? {
                 return Ok(false);
@@ -206,10 +211,9 @@ impl MediaLibrary {
             )
         };
         validate_path(&path)?;
-        storage::disk(&media.conversions_disk)?
-            .put(&path, bytes)
-            .await?;
-        self.apply_visibility(&media.conversions_disk, &path)
+        let disk = self.resolve_disk(&media.conversions_disk).await?;
+        disk.put(&path, bytes).await?;
+        self.apply_visibility(&media.conversions_disk, &disk.scoped_path(&path))
             .await?;
         let previous = media
             .generated_conversions
@@ -319,10 +323,9 @@ impl MediaLibrary {
                 )
             };
             validate_path(&path)?;
-            storage::disk(&media.conversions_disk)?
-                .put(&path, output)
-                .await?;
-            self.apply_visibility(&media.conversions_disk, &path)
+            let disk = self.resolve_disk(&media.conversions_disk).await?;
+            disk.put(&path, output).await?;
+            self.apply_visibility(&media.conversions_disk, &disk.scoped_path(&path))
                 .await?;
             generated.push(ResponsiveImage {
                 path,
@@ -388,8 +391,9 @@ impl MediaLibrary {
         paths: Vec<String>,
     ) -> Result<()> {
         let disk = disk.to_owned();
+        let library = self.clone();
         db::after_commit(move || async move {
-            let disk = storage::disk(&disk)?;
+            let disk = library.resolve_disk(&disk).await?;
             for path in paths {
                 disk.delete(&path).await?;
             }

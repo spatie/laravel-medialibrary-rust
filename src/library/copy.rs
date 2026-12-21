@@ -81,7 +81,7 @@ impl MediaLibrary {
         for (_, destination) in groups.iter().flat_map(|group| &group.files) {
             validate_path(destination)?;
         }
-        let disk = storage::disk(&media.conversions_disk)?;
+        let disk = self.resolve_disk(&media.conversions_disk).await?;
         // Disk::copy uses CopyObject for S3, including encoded source keys.
         // Keep requests bounded and finish every request before deciding which groups to publish.
         let files: Vec<_> = groups
@@ -95,7 +95,8 @@ impl MediaLibrary {
                 async move {
                     let result = async {
                         disk.copy(&source, &destination).await?;
-                        self.apply_visibility(&disk_name, &destination).await
+                        self.apply_visibility(&disk_name, &disk.scoped_path(&destination))
+                            .await
                     }
                     .await;
                     result.err().map(|_| destination)

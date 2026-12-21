@@ -299,9 +299,57 @@ async fn php_v11_rows_and_files_can_be_read_updated_and_written_by_rust() -> lar
 #[ignore = "requires composer install --working-dir=tests/php; executed in Linux CI"]
 async fn running_php_and_rust_share_the_same_database_and_files_in_both_directions()
 -> laravel::Result<()> {
+    php_roundtrip(false).await
+}
+
+#[laravel::test]
+#[ignore = "requires composer install --working-dir=tests/php; executed in Linux CI"]
+async fn running_php_and_rust_share_provider_disks_and_prefixed_files() -> laravel::Result<()> {
+    php_roundtrip(true).await
+}
+
+async fn php_roundtrip(use_provider: bool) -> laravel::Result<()> {
     let root = tempfile::tempdir()?;
     php("generate", root.path());
     let mut library = library();
+    if use_provider {
+        struct PhpDisks(std::path::PathBuf);
+        impl DiskProvider for PhpDisks {
+            fn resolve<'a>(
+                &'a self,
+                name: &'a str,
+            ) -> futures_util::future::BoxFuture<'a, Result<ResolvedDisk>> {
+                Box::pin(async move {
+                    let prefix = match name {
+                        "public" => "originals",
+                        "conversions" => "derivatives",
+                        _ => return Err(Error::Invalid(format!("unknown disk: {name}"))),
+                    };
+                    Ok(ResolvedDisk::with_prefix(
+                        laravel::storage::build(LocalDisk::new(&self.0).mount("/shared").public())?,
+                        prefix,
+                    ))
+                })
+            }
+        }
+        struct PhpDiskUrls;
+        impl UrlGenerator for PhpDiskUrls {
+            fn url(&self, disk: &str, path: &str, _version: Option<u64>) -> Result<String> {
+                let (prefix, mount) = match disk {
+                    "public" => ("originals/", "/media"),
+                    "conversions" => ("derivatives/", "/derivatives"),
+                    _ => return Err(Error::Invalid(format!("unknown disk: {disk}"))),
+                };
+                let path = path
+                    .strip_prefix(prefix)
+                    .ok_or_else(|| Error::Invalid("missing provider prefix".into()))?;
+                Ok(format!("{mount}/{path}"))
+            }
+        }
+        library
+            .disk_provider(PhpDisks(root.path().to_owned()))
+            .url_generator(PhpDiskUrls);
+    }
     library.config.tiny_placeholders = true;
     let app = app(root.path(), library.clone());
     support::migrate(&app).await;

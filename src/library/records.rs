@@ -310,25 +310,31 @@ impl MediaLibrary {
             } else {
                 format!("{directory}/{}/{name}", uuid::Uuid::new_v4())
             };
-            storage::disk(&media.disk)?.copy(&previous, &next).await?;
-            self.apply_visibility(&media.disk, &next).await?;
+            let original_disk = self.resolve_disk(&media.disk).await?;
+            original_disk.copy(&previous, &next).await?;
+            self.apply_visibility(&media.disk, &original_disk.scoped_path(&next))
+                .await?;
             media.file_name = name.into();
             media.original_path = next;
             if self.repository.uses_php_paths() {
                 let renamed = self.hydrate(media.clone());
+                let conversions_disk = if media.conversions_disk == media.disk {
+                    original_disk.clone()
+                } else {
+                    self.resolve_disk(&media.conversions_disk).await?
+                };
                 for (conversion, previous) in &previous_conversions {
                     let next = &renamed.generated_conversions[conversion];
                     if next != previous {
-                        if !storage::disk(&media.conversions_disk)?
-                            .exists(previous)
-                            .await?
-                        {
+                        if !conversions_disk.exists(previous).await? {
                             continue;
                         }
-                        storage::disk(&media.conversions_disk)?
-                            .copy(previous, next)
-                            .await?;
-                        self.apply_visibility(&media.conversions_disk, next).await?;
+                        conversions_disk.copy(previous, next).await?;
+                        self.apply_visibility(
+                            &media.conversions_disk,
+                            &conversions_disk.scoped_path(next),
+                        )
+                        .await?;
                     }
                 }
                 media.generated_conversions = renamed.generated_conversions;
@@ -346,9 +352,11 @@ impl MediaLibrary {
                 .collect();
             self.delete_derivatives_after_commit(&media.conversions_disk, obsolete)
                 .await?;
-            let disk = media.disk.clone();
-            db::after_commit(move || async move { storage::disk(&disk)?.delete(&previous).await })
-                .await?;
+            db::after_commit(move || async move {
+                original_disk.delete(&previous).await?;
+                Ok(())
+            })
+            .await?;
             Ok(media)
         })
     }
