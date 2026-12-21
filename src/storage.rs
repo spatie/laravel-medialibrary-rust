@@ -265,6 +265,8 @@ impl ResolvedDisk {
 /// Resolve and pin storage disks at runtime for a [`crate::MediaLibrary`] instance.
 pub trait DiskProvider: Send + Sync {
     /// Resolve a disk name to a concrete storage disk and optional folder prefix.
+    /// A pinned name must keep resolving to the same storage and prefix across requests
+    /// and worker restarts. Use a new pinned name when either changes.
     fn resolve<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<ResolvedDisk>>;
 
     /// Return the concrete disk name to persist on a new media record so later reads
