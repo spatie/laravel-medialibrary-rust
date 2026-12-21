@@ -2,12 +2,14 @@
 
 All notable changes to `spatie-laravel-medialibrary` will be documented in this file.
 
-## Unreleased
+## 0.1.14 - 2026-12-21
 
+- Add a per-library `DiskProvider` for runtime disks and folders, with pinned storage identities and async file responses and mail attachments. Existing media keep their saved disk names, including in PHP media tables.
 - A conversion or responsive images generation applies its result to the media row as it is when it ends, read again with a row lock, instead of writing back the row it read before the image work. On the PHP layout, two conversions of one media on different workers keep both flags, and a reorder, name or custom properties changed during a conversion stay. On the native layout, these no longer fail with `Error::Conflict`.
-- A conversion of media renamed or given new manipulations meanwhile writes nothing and fails with `Error::Conflict`, so its retry converts the media as it is now. A conversion of media deleted meanwhile removes its file and ends without an error.
+- A conversion of media renamed, moved to another disk or given new manipulations meanwhile leaves the row unchanged and fails with `Error::Conflict`, so its retry converts the media as it is now. A conversion of media deleted meanwhile removes its file and ends without an error. Stale-output cleanup resolves runtime disks through the same provider.
 - `set_new_order` and `save` read each media with the same row lock.
 - Add `Repository::find_for_update`. It defaults to `find`, so custom repositories keep working, without the row lock. The built-in repositories lock through your `media_query`: on PostgreSQL, it can't use `DISTINCT`, aggregates or an outer join.
+- Thanks to Keith Gulbro (@keithgulbro) for #49 and Michiel Kempen (@michielkempen) for #50.
 
 ## 0.1.13 - 2026-12-18
 
