@@ -763,8 +763,11 @@ async fn php_table_mode_works_with_pinned_disks_and_derived_paths_without_extra_
         .await?;
 
     let download = app.get("/download").await;
-    download.assert_ok().assert_download("renamed.png");
-    assert_eq!(download.bytes().as_ref(), support::image().as_slice());
+    download
+        .assert_ok()
+        .assert_download("renamed.png")
+        .assert_header("content-length", &support::image().len().to_string());
+    assert_eq!(download.text(), String::from_utf8_lossy(&support::image()));
 
     // Verify cleanup removes the derived paths on the pinned disks.
     app.scope(async || {

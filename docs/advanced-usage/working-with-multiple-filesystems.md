@@ -90,6 +90,8 @@ let _attachment = library.attachment_async(&media, "").await?;
 
 When a `DiskProvider` is configured, use `response_async` and `attachment_async` instead of the synchronous `response` and `attachment` methods so file responses and mail attachments resolve through the same provider.
 
+Local disks built with `storage::build` cannot generate application URLs through a named mount. Register a [custom URL generator](generating-custom-urls.md) when you need URLs for those disks, or resolve a configured named disk with `storage::disk`. File responses and attachments can use dynamically built disks directly.
+
 ### Sharing disks with a PHP application
 
 The provider uses the existing `disk` and `conversions_disk` columns. It adds no columns to PHP media tables. Paths remain relative to the resolved disk and prefix. Configure the PHP application's filesystem with those saved disk names and the same effective roots, including any provider prefix. Keep path generators and file namers aligned on both sides as described in [existing media tables](../installation-setup.md#existing-media-tables).

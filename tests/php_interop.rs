@@ -332,7 +332,23 @@ async fn php_roundtrip(use_provider: bool) -> laravel::Result<()> {
                 })
             }
         }
-        library.disk_provider(PhpDisks(root.path().to_owned()));
+        struct PhpDiskUrls;
+        impl UrlGenerator for PhpDiskUrls {
+            fn url(&self, disk: &str, path: &str, _version: Option<u64>) -> Result<String> {
+                let (prefix, mount) = match disk {
+                    "public" => ("originals/", "/media"),
+                    "conversions" => ("derivatives/", "/derivatives"),
+                    _ => return Err(Error::Invalid(format!("unknown disk: {disk}"))),
+                };
+                let path = path
+                    .strip_prefix(prefix)
+                    .ok_or_else(|| Error::Invalid("missing provider prefix".into()))?;
+                Ok(format!("{mount}/{path}"))
+            }
+        }
+        library
+            .disk_provider(PhpDisks(root.path().to_owned()))
+            .url_generator(PhpDiskUrls);
     }
     library.config.tiny_placeholders = true;
     let app = app(root.path(), library.clone());
