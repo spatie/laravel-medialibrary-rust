@@ -28,6 +28,10 @@ jobs:
             package-tools: latest
           - laravel: '0.5.0'
             package-tools: latest
+          - laravel: '0.6.0'
+            package-tools: latest
+          - laravel: '0.7.0'
+            package-tools: latest
           - laravel: latest
             package-tools: latest
     steps:
